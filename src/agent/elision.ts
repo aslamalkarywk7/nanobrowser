@@ -24,6 +24,16 @@ export function contextThreshold(profile: ModelProfile, window = profile.context
   return Math.min(Math.floor(ratioFor(window) * window), hardLimit(profile, window));
 }
 
+/** The threshold under a token-economy preset: its ratio bonus shifts the ratio, still capped by the hard limit. */
+export function economyContextThreshold(
+  profile: ModelProfile,
+  window = profile.contextWindow,
+  ratioBonus = 0,
+): number {
+  const ratio = Math.max(0.35, Math.min(0.9, ratioFor(window) + ratioBonus));
+  return Math.min(Math.floor(ratio * window), hardLimit(profile, window));
+}
+
 /** Step 1 runs only when it saves at least this many tokens, unless the request is over the threshold. */
 export function elisionChunk(window: number): number {
   return Math.max(1_000, Math.floor(window * 0.05));

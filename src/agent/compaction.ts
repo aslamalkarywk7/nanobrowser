@@ -268,6 +268,7 @@ export function applyCompaction(
   entries: MessageEntry[],
   compaction: EntryOf<'compaction'>,
   unverified: ReadonlySet<string>,
+  resultCap = SHORT_RESULT,
 ): MessageEntry[] {
   const index = entries.findIndex(e => e.id === compaction.firstKeptId);
   if (index < 0) return entries;
@@ -300,21 +301,21 @@ export function applyCompaction(
   });
   const recent = entries.slice(index);
   const cutEnd = compaction.cutUpTo ? recent.findIndex(e => e.id === compaction.cutUpTo) : -1;
-  return [...kept, ...summary, ledger, ...recent.map((e, i) => (i <= cutEnd ? cutResults(e) : e))];
+  return [...kept, ...summary, ledger, ...recent.map((e, i) => (i <= cutEnd ? cutResults(e, resultCap) : e))];
 }
 
 /** Step 3 cuts each remaining tool result, keeping the end marker of a page-content boundary. */
 export const SHORT_RESULT = 2_000;
 
-function cutResults(e: MessageEntry): MessageEntry {
+function cutResults(e: MessageEntry, cap = SHORT_RESULT): MessageEntry {
   if (e.message.role !== 'tool') return e;
   return {
     ...e,
     message: {
       ...e.message,
       parts: e.message.parts.map(p =>
-        p.type === 'tool-result' && p.text.length > SHORT_RESULT
-          ? { ...p, text: cutText(p.text, SHORT_RESULT, '… cut to fit the context; call the tool again to see more.') }
+        p.type === 'tool-result' && p.text.length > cap
+          ? { ...p, text: cutText(p.text, cap, '… cut to fit the context; call the tool again to see more.') }
           : p,
       ),
     },

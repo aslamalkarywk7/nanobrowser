@@ -3,6 +3,9 @@
 import { argsJsonSchema, isReadOnly, TOOL_SPECS } from '@src/browser-control';
 import type { ToolDefinition } from '@src/llm';
 import { READ_ATTACHMENT_TOOL } from './attachments';
+import { CRITIQUE_TOOL } from './critique';
+import { SUBAGENT_BLOCKED, SUBAGENT_TOOL } from './subagent';
+import { EVALUATE_SITE_TOOL, READ_PAGE_TOOL, WEB_SEARCH_TOOL } from './research-tools';
 import { SAVE_FILE_TOOL } from './save-file';
 
 export type ToolKind = 'read' | 'wait' | 'mutate' | 'control' | 'state';
@@ -111,7 +114,18 @@ export function allTools(agentTools: AgentTool[] = []): AgentTool[] {
         ),
       }) satisfies AgentTool,
   );
-  return [...layer, DONE_TOOL, READ_ATTACHMENT_TOOL, SAVE_FILE_TOOL, ...agentTools];
+  return [
+    ...layer,
+    DONE_TOOL,
+    READ_ATTACHMENT_TOOL,
+    SAVE_FILE_TOOL,
+    WEB_SEARCH_TOOL,
+    READ_PAGE_TOOL,
+    EVALUATE_SITE_TOOL,
+    CRITIQUE_TOOL,
+    SUBAGENT_TOOL,
+    ...agentTools,
+  ];
 }
 
 /**
@@ -123,18 +137,28 @@ export function toolsForRun(options: {
   disabled?: readonly string[];
   vision: boolean;
   agentTools?: AgentTool[];
+  /** A sub-agent's run: no mutating, file or nested sub-agent tools, so parallel runs cannot conflict. */
+  subagent?: boolean;
 }): AgentTool[] {
+  const disabled = new Set([...(options.disabled ?? []), ...(options.subagent ? SUBAGENT_BLOCKED : [])]);
   return allTools(options.agentTools).filter(
-    t => (t.required || !options.disabled?.includes(t.name)) && (t.name !== 'screenshot' || options.vision),
+    t => (t.required || !disabled.has(t.name)) && (t.name !== 'screenshot' || options.vision),
   );
 }
 
 /** The kind of a call, for the execution policy. `tabs select` is ordered as a mutation. */
 export function kindOf(tool: string, args: Record<string, unknown>): ToolKind {
-  if (tool === 'done' || tool === 'ask_user') return 'control';
+  if (tool === 'done' || tool === 'ask_user' || tool === 'subagents') return 'control';
   if (tool === 'wait') return 'wait';
   if (tool === 'save_file') return 'state';
-  if (tool === 'read_attachment') return 'read';
+  if (
+    tool === 'read_attachment' ||
+    tool === 'web_search' ||
+    tool === 'read_page' ||
+    tool === 'evaluate_site' ||
+    tool === 'critique_answer'
+  )
+    return 'read';
   if (tool === 'tabs') return args.action === 'list' ? 'read' : 'mutate';
   const spec = TOOL_SPECS.find(s => s.name === tool);
   if (!spec) return 'mutate';

@@ -6,7 +6,15 @@ import type { HostPort } from '@src/agent/ports';
 import type { Session, UserStepDetails } from '@src/browser-control';
 import { agentSystemPrompt } from '@src/agent/prompt';
 import { rememberFromRun } from '@src/agent/memory';
+import { critiqueAnswer } from '@src/agent/critique';
+import { McpClient, mcpToolName } from '@src/store/mcp';
+import { mcpTools } from '@src/agent/mcp-tools';
+import { economyPreset, economyTurnCap } from '@src/store/economy';
+import { checkSubagentArgs, subagentSystemPrompt } from '@src/agent/subagent';
+import { evaluateSite, parseBing, parseDuckDuckGo, parseGoogle, SEARCH_ENGINES } from '@src/agent/research-tools';
+import type { SearchHit } from '@src/agent/research-tools';
 import { toolsForRun } from '@src/agent/tools';
+import type { AgentTool } from '@src/agent/tools';
 import { toDisplay } from '@src/agent/display';
 import {
   activeBranch,
@@ -31,6 +39,7 @@ import {
   DEFAULT_SETTINGS,
   fallbackChain,
   getLive,
+  mcpServersStorage,
   providersStorage,
   removeLive,
   setLive,
@@ -63,7 +72,7 @@ import { thumbnail } from './thumbnail';
 import { isNumberedCopy, saveText } from './downloads';
 import { checkSave } from '@src/agent/save-file';
 import { conversationMarkdown, exportName } from '@src/agent/export';
-import { isBlockedSite, quote } from '@src/browser-control';
+import { isBlockedSite, quote, siteOf } from '@src/browser-control';
 import { clearShortcuts, isStartUrl } from '@src/store/shortcuts';
 import { OLD_KEYS, UPGRADE_KEY, deleteOldChats } from '@src/store/legacy';
 import { upgradeFromOldVersion } from './upgrade';
@@ -97,6 +106,10 @@ export class RunManager {
   readonly permissions = new Permissions();
   readonly broker: PromptBroker;
   #runs = new Map<string, ActiveRun>();
+  /** The model handle of each running conversation, for the worker-run tools (critique, sub-agents). */
+  #models = new Map<string, Awaited<ReturnType<typeof resolveModel>>>();
+  /** Live MCP clients by server id, reused across runs of this worker. */
+  #mcpClients = new Map<string, McpClient>();
   #sessions = new Map<string, Session>();
   /** The mode of a conversation with a run, read by the page header each turn (the user may change it). */
   #modes = new Map<string, Conversation['mode']>();
@@ -1002,17 +1015,282 @@ export class RunManager {
     for (const c of open) this.journal.direct(c.conversationId, c.sink, { type: 'selection', ...selection });
   }
 
+  /** Precision research: a web search over the session's own tab, a page read, and a site credibility verdict. */
+  async #researchTool(
+    conversationId: string,
+    call: ToolCallRequest,
+    signal: AbortSignal,
+  ): Promise<{ text: string; isError: boolean }> {
+    const args = (call.input ?? {}) as Record<string, unknown>;
+    const session = this.#sessions.get(conversationId);
+    if (!session) return { text: `error ${call.toolName} · no browser session is open.`, isError: true };
+    const port = layerPort(session);
+    if (call.toolName === 'evaluate_site') {
+      const url = String(args.url ?? '').trim();
+      if (!url) return { text: 'error evaluate_site · url is required.', isError: true };
+      const v = evaluateSite(url);
+      const lines = [
+        `evaluate_site · ${v.site || v.url}`,
+        `verdict: ${v.verdict} (score ${v.score}/100)`,
+        `https: ${v.https ? 'yes' : 'no'} · academic/government: ${v.academicOrGov ? 'yes' : 'no'} · known authority: ${v.authority ? 'yes' : 'no'}`,
+        ...v.reasons.map(r => `- ${r}`),
+      ];
+      return { text: lines.join('\n'), isError: false };
+    }
+    if (call.toolName === 'read_page') {
+      const url = String(args.url ?? '').trim();
+      if (!url) return { text: 'error read_page · url is required.', isError: true };
+      const maxChars = Math.min(60_000, Math.max(500, Number(args.maxChars) || 12_000));
+      const opened = await port.call('tabs', { action: 'open', url });
+      if (!opened.ok) return { text: `error read_page · could not open ${url}: ${opened.text}`, isError: true };
+      const tabId = (opened.data as { opened?: number } | undefined)?.opened;
+      try {
+        const read = await port.call('read', {
+          tabId,
+          format: 'markdown',
+          maxChars,
+          intent: 'read_page',
+        });
+        const finalUrl = read.page?.url ?? url;
+        const title = read.page?.title ?? '';
+        const body = read.ok ? read.text : '';
+        const text = [
+          `read_page · ${title || finalUrl}`,
+          `url: ${finalUrl}`,
+          body ? port.wrap(body.slice(0, maxChars), { site: siteOf(finalUrl) || finalUrl }) : body,
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        return { text, isError: !read.ok };
+      } finally {
+        if (tabId !== undefined) await port.call('tabs', { action: 'close', tabId }).catch(() => undefined);
+      }
+    }
+    if (call.toolName === 'web_search') {
+      const query = String(args.query ?? '').trim();
+      if (!query) return { text: 'error web_search · query is required.', isError: true };
+      const limit = Math.min(10, Math.max(1, Number(args.limit) || 5));
+      let hits: SearchHit[] = [];
+      let engine = '';
+      for (const e of SEARCH_ENGINES) {
+        if (signal.aborted) return { text: 'aborted: the user stopped the run.', isError: true };
+        const opened = await port.call('tabs', { action: 'open', url: e.url(query) });
+        if (!opened.ok) continue;
+        const tabId = (opened.data as { opened?: number } | undefined)?.opened;
+        try {
+          const read = await port.call('read', { tabId, format: 'text', maxChars: 30_000, intent: 'web_search' });
+          const raw = read.ok ? read.text : '';
+          hits =
+            e.label === 'DuckDuckGo'
+              ? parseDuckDuckGo(raw)
+              : e.label === 'Bing'
+                ? parseBing(raw)
+                : parseGoogle(raw);
+          if (hits.length) {
+            engine = e.label;
+            break;
+          }
+        } catch {
+          hits = [];
+        } finally {
+          if (tabId !== undefined) await port.call('tabs', { action: 'close', tabId }).catch(() => undefined);
+        }
+      }
+      if (!hits.length)
+        return { text: `web_search · no results for «${query}» (DuckDuckGo, Bing and Google returned nothing readable).`, isError: true };
+      const lines = [
+        `web_search · ${hits.length} result(s) for «${query}» via ${engine}`,
+        ...hits.slice(0, limit).map((h, i) => `${i + 1}. ${h.title}\n   ${h.url}${h.snippet ? `\n   ${h.snippet}` : ''}`),
+      ];
+      return { text: lines.join('\n'), isError: false };
+    }
+    return { text: `error: ${call.toolName} is not available.`, isError: true };
+  }
+
   /**
-   * The agent tools the worker runs: `save_file`. It follows the mode: in Ask mode the Save file card asks; in Auto
-   * mode the file is saved. Either way an existing file is never overwritten. Saving needs Chrome's downloads
-   * permission, which only a user's click can allow: until it is allowed, the card asks in Auto mode too, and the file
-   * is never saved without it.
+   * Parallel sub-agents: each task runs as its own read-only run in its own conversation and tab group, all at once,
+   * and its findings come back together. The sub-runs share the parent's model and mode, never its tabs, so parallel
+   * work cannot collide; the parent loop's signal aborts them all.
    */
+  async #subagents(
+    parentId: string,
+    call: ToolCallRequest,
+    signal: AbortSignal,
+  ): Promise<{ text: string; isError: boolean }> {
+    const check = checkSubagentArgs((call.input ?? {}) as Record<string, unknown>);
+    if (!check.ok) return { text: `error subagents · ${check.reason}`, isError: true };
+    const model = this.#models.get(parentId);
+    if (!model) return { text: 'error subagents · no model is available for this run.', isError: true };
+    const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
+    const findings = await Promise.all(
+      check.tasks.map(async (task, i) => {
+        if (signal.aborted) return `— task ${i + 1} («${task.question}»): aborted`;
+        let childId = '';
+        try {
+          const child = await createConversation({ mode: 'ask', title: `Sub-agent ${i + 1}` });
+          childId = child.id;
+          await appendEntry(childId, {
+            type: 'message',
+            message: { role: 'user', parts: [{ type: 'text', text: task.question }] },
+          });
+          const session = await this.#openSession(childId);
+          this.#models.set(childId, model);
+          const tools = toolsForRun({
+            vision: model.profile.vision,
+            subagent: true,
+            agentTools: await this.#mcpToolsForRun(),
+          });
+          const loop = new AgentLoop({
+            conversationId: childId,
+            runId: newId(),
+            startedAt: new Date().toISOString(),
+            model,
+            system: subagentSystemPrompt(task),
+            tools,
+            layer: layerPort(session),
+            host: this.#host(childId, session),
+            signal,
+            emit: () => undefined,
+            turnCap: Math.min(settings.turnCap, 40),
+            mode: () => 'ask',
+            agentTool: (c, s) => this.#agentTool(childId, c, s),
+          });
+          const end = await loop.run();
+          const branch = await activeBranch(childId);
+          const last = [...branch].reverse().find(e => e.type === 'message' && e.message.role === 'assistant');
+          const answer =
+            end.summary ??
+            (last?.type === 'message'
+              ? last.message.parts
+                  .filter(p => p.type === 'text')
+                  .map(p => (p.type === 'text' ? p.text : ''))
+                  .join('\n')
+              : '');
+          return `— task ${i + 1} («${task.question}»): ${end.outcome ?? end.status}${answer ? `\n${answer.trim().slice(0, 3_000)}` : ''}`;
+        } catch (error) {
+          return `— task ${i + 1} («${task.question}»): failed — ${String((error as Error)?.message ?? error)}`;
+        } finally {
+          this.#models.delete(childId);
+          if (childId) await this.#closeSession(childId).catch(() => undefined);
+        }
+      }),
+    );
+    return { text: `subagents · ${check.tasks.length} task(s) in parallel\n${findings.join('\n\n')}`, isError: false };
+  }
+
+  /**
+   * The agent tools the worker runs: `save_file`, and the read-only research tools. `save_file` follows the mode: in
+   * Ask mode the Save file card asks; in Auto mode the file is saved. Either way an existing file is never
+   * overwritten. Saving needs Chrome's downloads permission, which only a user's click can allow: until it is
+   * allowed, the card asks in Auto mode too, and the file is never saved without it.
+   */
+  /** MCP tools for a run: every configured server's tools_list, built once per run. A server that cannot be
+   *  reached contributes nothing and the run goes on; the user sees the failure in Settings. */
+  async #mcpToolsForRun(): Promise<AgentTool[]> {
+    const servers = await mcpServersStorage.get();
+    const out: AgentTool[] = [];
+    for (const server of servers) {
+      try {
+        const client = this.#mcpClient(server.id, server);
+        const tools = await client.listTools();
+        out.push(...mcpTools(server, tools));
+      } catch {
+        /* an unreachable server adds no tools */
+      }
+    }
+    return out;
+  }
+
+  #mcpClient(id: string, server: { name: string; url: string; token?: string }): McpClient {
+    const existing = this.#mcpClients.get(id);
+    if (existing) return existing;
+    const client = new McpClient({ id, name: server.name, url: server.url, token: server.token });
+    this.#mcpClients.set(id, client);
+    return client;
+  }
+
+  /** One MCP call, in the run's mode: Ask mode confirms first, Auto mode runs. Output returns inside the boundary. */
+  async #mcpTool(
+    conversationId: string,
+    call: ToolCallRequest,
+    signal: AbortSignal,
+  ): Promise<{ text: string; isError: boolean }> {
+    const servers = await mcpServersStorage.get();
+    let found: { server: (typeof servers)[number]; tool: string } | undefined;
+    for (const server of servers) {
+      let tools: Awaited<ReturnType<McpClient['listTools']>>;
+      try {
+        tools = await this.#mcpClient(server.id, server).listTools(signal);
+      } catch {
+        continue;
+      }
+      const tool = tools.find(t => mcpToolName(server.name, t.name) === call.toolName);
+      if (tool) {
+        found = { server, tool: tool.name };
+        break;
+      }
+    }
+    if (!found) return { text: `error ${call.toolName} · no MCP server offers it.`, isError: true };
+    const args = (call.input ?? {}) as Record<string, unknown>;
+    const mode = this.#modes.get(conversationId) ?? 'ask';
+    if (mode === 'ask') {
+      const answer = await this.broker.open<'yes' | 'no'>(
+        conversationId,
+        'confirm',
+        {
+          question: 'mcp-tool',
+          title: `${found.server.name} · ${found.tool}`,
+          detail: JSON.stringify(args).slice(0, 600),
+        },
+        signal,
+        {},
+      );
+      if (answer !== 'yes') return { text: `${call.toolName} · the user declined this MCP call.`, isError: true };
+    }
+    const client = this.#mcpClient(found.server.id, found.server);
+    const result = await client.callTool(found.tool, args, signal).catch((error: Error) => ({
+      text: `error MCP (${found!.tool}): ${error.message}`,
+      isError: true,
+    }));
+    const session = this.#sessions.get(conversationId);
+    const wrapped = session
+      ? session.wrap(result.text, { site: found.server.name })
+      : result.text;
+    return { text: wrapped, isError: result.isError };
+  }
+
   async #agentTool(
     conversationId: string,
     call: ToolCallRequest,
     signal: AbortSignal,
   ): Promise<{ text: string; isError: boolean }> {
+    if (call.toolName === 'subagents') return this.#subagents(conversationId, call, signal);
+    if (call.toolName.startsWith('mcp_')) return this.#mcpTool(conversationId, call, signal);
+    if (call.toolName === 'critique_answer') {
+      const a = (call.input ?? {}) as Record<string, unknown>;
+      const draft = String(a.draft ?? '').trim();
+      if (!draft) return { text: 'error critique_answer · draft is required.', isError: true };
+      const model = this.#models.get(conversationId);
+      if (!model) return { text: 'error critique_answer · no model is available for this run.', isError: true };
+      const r = await critiqueAnswer(
+        model,
+        {
+          draft,
+          evidence: typeof a.evidence === 'string' ? a.evidence : undefined,
+          question: typeof a.question === 'string' ? a.question : undefined,
+        },
+        signal,
+      );
+      if (!r) return { text: 'critique_answer · the audit could not be completed; treat the draft as unchecked.', isError: true };
+      const lines = [
+        `critique_answer · verdict: ${r.verdict}`,
+        ...(r.issues.length ? ['issues:', ...r.issues.map(i => `- ${i}`)] : ['issues: none']),
+        ...(r.fixes.length ? ['fix:', ...r.fixes.map(f => `- ${f}`)] : ['fix: none']),
+      ];
+      return { text: lines.join('\n'), isError: r.verdict === 'flawed' };
+    }
+    if (call.toolName === 'web_search' || call.toolName === 'read_page' || call.toolName === 'evaluate_site')
+      return this.#researchTool(conversationId, call, signal);
     if (call.toolName !== 'save_file') return { text: `error: ${call.toolName} is not available.`, isError: true };
     const args = (call.input ?? {}) as Record<string, unknown>;
     const check = checkSave(args);
@@ -1303,21 +1581,27 @@ export class RunManager {
         const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
         let model = await resolveModel(await starting);
         lastModel = model;
+        this.#models.set(conversationId, model);
         record.model = await runModel(model.ref);
         if (record.model) {
           // Written now, so a run the restart cuts still counts its model's outcome.
           await putRun(record);
           void runStarted(record.model, model.reasoning, conversation.mode, model.profile.vision, this.#runs.size > 1);
         }
+        // Token economy: the intelligence-level preset sets the default effort for runs started without an
+        // explicit pair (a composer choice still wins), plus the elision threshold, result cap and turn cap.
+        const preset = economyPreset(settings.intelligenceLevel);
+        if (!pair) model.reasoning = preset.reasoning;
         this.#modes.set(conversationId, conversation.mode);
         const session = await this.#openSession(conversationId);
         record.tabs = session.tabIds();
+        const mcpTools = await this.#mcpToolsForRun();
         const makeLoop = (
           m: typeof model,
           debt: NonNullable<typeof restore>['debt'],
           guards: NonNullable<typeof restore>['guards'],
         ) => {
-          const tools = toolsForRun({ vision: m.profile.vision });
+          const tools = toolsForRun({ vision: m.profile.vision, agentTools: mcpTools });
           return new AgentLoop({
             conversationId,
             runId,
@@ -1336,7 +1620,8 @@ export class RunManager {
             host: this.#host(conversationId, session),
             signal: controller.signal,
             emit: event => this.emit(conversationId, event),
-            turnCap: settings.turnCap,
+            turnCap: economyTurnCap(settings.turnCap, preset),
+            economy: { ratioBonus: preset.ratioBonus, resultCap: preset.resultCap },
             thumbnail,
             agentTool: (call, signal) => this.#agentTool(conversationId, call, signal),
             restore: { debt: debt as DebtEntry[], guards },
@@ -1377,6 +1662,8 @@ export class RunManager {
             record.usage = addUsage(record.usage, end.usage);
             record.turns += end.turns;
             model = next;
+            lastModel = model;
+            this.#models.set(conversationId, model);
             loop = makeLoop(model, debt, guards);
             if (active?.runId === runId) active.loop = loop;
             loopRef = loop;
@@ -1420,6 +1707,7 @@ export class RunManager {
           if (lastModel) void rememberFromRun(conversationId, lastModel, controller.signal).catch(() => undefined);
         }
         this.#runs.delete(conversationId);
+        this.#models.delete(conversationId);
         this.#records.delete(conversationId);
         this.broker.withdrawAll(conversationId);
         // When a run ends the debugger is detached; the next run attaches again and starts fresh.

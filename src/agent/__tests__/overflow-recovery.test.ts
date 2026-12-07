@@ -317,6 +317,11 @@ describe('the context set', () => {
       'scroll',
       'tabs',
       'upload',
+      'web_search',
+      'read_page',
+      'evaluate_site',
+      'critique_answer',
+      'subagents',
     ];
     const { loop, scripted } = loopFor(c.id, fn, layer, 16_384, short);
     const end = await loop.run();

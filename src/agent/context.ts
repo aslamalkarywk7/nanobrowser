@@ -23,6 +23,8 @@ export interface ContextOptions {
   vision: boolean;
   /** Actions still unverified: the ledger marks their lines. */
   unverified?: ReadonlySet<string>;
+  /** Tool results longer than this are cut in the recent part (token economy); the default cap applies otherwise. */
+  resultCap?: number;
 }
 
 /** The messages of a branch, with the elisions of `context_edit` entries applied. */
@@ -114,7 +116,8 @@ export const KEEP_SCREENSHOTS = 3;
 export function toModelMessages(branch: Entry[], options: ContextOptions): ModelMessage[] {
   let entries = groupResults(messageEntries(branch));
   const compaction = latestCompaction(branch);
-  if (compaction) entries = applyCompaction(entries, compaction, options.unverified ?? new Set());
+  if (compaction)
+    entries = applyCompaction(entries, compaction, options.unverified ?? new Set(), options.resultCap);
   // Files and screenshots to send: every file the user attached and the newest screenshots, at most MAX_FILES of them
   // together, the newest; no image for a model without vision. A screenshot belongs to a tool result. A text file
   // already elided is a stub and does not count.

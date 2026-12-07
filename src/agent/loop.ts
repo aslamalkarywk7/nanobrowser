@@ -16,7 +16,7 @@ import { note, RunWriter, storedResult } from './records';
 import { clearsDebt, createsDebt, debtLabel, refusal, unverifiedLines } from './completion';
 import type { DebtEntry } from './completion';
 import { Guards } from './guards';
-import { contextThreshold, elisionChunk, hardLimit, planElision } from './elision';
+import { economyContextThreshold, elisionChunk, hardLimit, planElision } from './elision';
 import { runCompaction, runShorten } from './compaction';
 import { attachmentBytes, attachmentParts, readAttachment } from './attachments';
 import { learnFrom, turnEffort } from './run';
@@ -68,6 +68,8 @@ export interface LoopOptions {
   signal: AbortSignal;
   emit: (event: AgentEvent) => void;
   turnCap: number;
+  /** Token economy: ratio bonus for the elision threshold and the tool-result cap for this run. */
+  economy?: { ratioBonus: number; resultCap: number };
   /** The conversation's mode, for the page header; only the user changes it. */
   mode?: () => PermissionMode;
   now?: () => Date;
@@ -221,7 +223,10 @@ export class AgentLoop {
     const window = this.window;
     const limit = hardLimit(profile, window);
     // In the cooldown only the hard limit applies, so one large result does not compact on every turn.
-    const threshold = this.#turns < this.#cooldownUntil ? limit : contextThreshold(profile, window);
+    const threshold =
+      this.#turns < this.#cooldownUntil
+        ? limit
+        : economyContextThreshold(profile, window, this.options.economy?.ratioBonus ?? 0);
     let tokens = this.estimate(request);
     let rebuilt: Request | undefined;
     if (tokens > threshold / 2) {
@@ -277,7 +282,12 @@ export class AgentLoop {
       window: this.window,
       fixedChars: this.#fixedChars(),
       unverified: this.#unverified(),
-      messages: branch => toModelMessages(branch, { vision: model.profile.vision, unverified: this.#unverified() }),
+      messages: branch =>
+        toModelMessages(branch, {
+          vision: model.profile.vision,
+          unverified: this.#unverified(),
+          resultCap: this.options.economy?.resultCap,
+        }),
     });
     if (!result) return false;
     this.#reported = null;
@@ -336,7 +346,12 @@ export class AgentLoop {
       fixedChars: system.length + JSON.stringify(tools.map(t => [t.name, t.description, t.parameters])).length,
       unverified: this.#unverified(),
       signal: this.options.signal,
-      messages: branch => toModelMessages(branch, { vision: model.profile.vision, unverified: this.#unverified() }),
+      messages: branch =>
+        toModelMessages(branch, {
+          vision: model.profile.vision,
+          unverified: this.#unverified(),
+          resultCap: this.options.economy?.resultCap,
+        }),
     });
     await this.#noteDropped();
     if (!result) return false;
@@ -363,7 +378,11 @@ export class AgentLoop {
   async prepareRequest(): Promise<Request> {
     const branch = await activeBranch(this.options.conversationId);
     const messages = this.transformContext(
-      toModelMessages(branch, { vision: this.options.model.profile.vision, unverified: this.#unverified() }),
+      toModelMessages(branch, {
+        vision: this.options.model.profile.vision,
+        unverified: this.#unverified(),
+        resultCap: this.options.economy?.resultCap,
+      }),
     );
     const tools = this.options.tools;
     const chars =

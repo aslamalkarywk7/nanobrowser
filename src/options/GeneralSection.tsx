@@ -8,6 +8,8 @@ import { Button, Input, Select, Switch } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
 import { KeyboardIcon } from '@src/ui/icons';
+import { ECONOMY_LEVELS } from '@src/store/economy';
+import type { EconomyLevel } from '@src/store/economy';
 import { LANGUAGE_NAMES, RESPONSE_LANGUAGES } from '@src/ui/language';
 import { ModeMenu } from '@src/ui/mode-menu';
 import { SettingsCard, SettingsRow } from './SettingsCard';
@@ -100,6 +102,23 @@ export function GeneralSection() {
       <h2 className="sr-only">{t('settings.nav.general')}</h2>
       <SettingsCard title={t('general.agent')} className="flex flex-col gap-6">
         <ModeSelect />
+        <SettingsRow label={t('economy.level')} description={t('economy.levelHint')}>
+          <Select
+            aria-label={t('economy.level')}
+            value={settings.intelligenceLevel}
+            onChange={e =>
+              void settingsStorage.set(s => ({ ...s, intelligenceLevel: e.target.value as EconomyLevel }))
+            }>
+            {ECONOMY_LEVELS.map(l => (
+              <option key={l} value={l}>
+                {t(`economy.${l}` as Parameters<typeof t>[0])}
+              </option>
+            ))}
+          </Select>
+        </SettingsRow>
+        <SettingsRow label={t('economy.hintLabel')} description={t(`economy.${settings.intelligenceLevel}Hint` as Parameters<typeof t>[0])}>
+          <span />
+        </SettingsRow>
         <SettingsRow label={t('agent.turnCap')} description={t('agent.turnCapHint')}>
           <Input
             aria-label={t('agent.turnCap')}

@@ -40,6 +40,8 @@ export interface Settings {
   pageBorder: boolean;
   /** Fallback chain: other configured models a run continues on when its model fails (provider error, cut reply). */
   fallbackModels: ModelRef[];
+  /** Token economy / intelligence level: bundles reasoning effort, elision threshold and result cap for new runs. */
+  intelligenceLevel: 'economy' | 'balanced' | 'quality' | 'maximum';
   /** Long-term memory: facts about the user extracted from finished conversations; shown, editable in Settings. */
   longTermMemory: string;
 }
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pageBorder: true,
   fallbackModels: [],
   longTermMemory: '',
+  intelligenceLevel: 'quality',
 };
 
 /** Stored settings over the defaults, so a field added later has its default. */
@@ -123,6 +126,16 @@ export interface ProviderConfig {
 }
 
 export const providersStorage = createStorage<ProviderConfig[]>('nb.providers', [], { liveUpdate: true });
+
+/** MCP servers (streamable HTTP) whose tools the agent may call. Tokens sit with the server entries, never exported. */
+export interface McpServerEntry {
+  id: string;
+  name: string;
+  url: string;
+  token?: string;
+}
+
+export const mcpServersStorage = createStorage<McpServerEntry[]>('nb.mcpServers', [], { liveUpdate: true });
 
 /** API keys by provider id. Never exported, never logged, never sent anywhere but to their provider. */
 export const keysStorage = createStorage<Record<string, string>>('nb.keys', {}, { liveUpdate: true });
