@@ -200,8 +200,10 @@ const PRESETS: Array<{ id: string; label: string; baseUrl: string; keyUrl: strin
  */
 const VENDORS: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'bedrock'];
 const CHOICES: Array<{ value: string; label: string; free?: string }> = [
+  // Free presets first: a new setup usually starts with one of them, and the list is long (scrollable).
+  ...PRESETS.filter(p => p.free).map(p => ({ value: p.id, label: p.label, free: p.free })),
   ...VENDORS.map(kind => ({ value: kind, label: kindInfo(kind).label })),
-  ...PRESETS.map(p => ({ value: p.id, label: p.label, ...(p.free ? { free: p.free } : {}) })),
+  ...PRESETS.filter(p => !p.free).map(p => ({ value: p.id, label: p.label })),
   ...KINDS.filter(k => !VENDORS.includes(k.kind)).map(k => ({ value: k.kind, label: k.label })),
 ];
 
@@ -489,7 +491,7 @@ function ChoiceMenu({
               items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
             }
           }}
-          className={`absolute start-0 z-10 flex max-h-80 w-64 flex-col overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-sm shadow-pop ${above ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
+          className={`absolute start-0 z-10 flex max-h-[70vh] w-72 flex-col overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-sm shadow-pop ${above ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
           {choices.map(c => (
             <button
               key={c.value}
