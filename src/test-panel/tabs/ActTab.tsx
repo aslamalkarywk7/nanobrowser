@@ -144,7 +144,7 @@ export function ActTab() {
                       {key}
                       {required ? ' *' : ''}
                     </span>
-                    {prop.description && <span className="ml-1 text-slate-500">{prop.description}</span>}
+                    {prop.description && <span className="ms-1 text-slate-500">{prop.description}</span>}
                     {kind === 'enum' ? (
                       <select className={input} value={values[key] ?? ''} onChange={e => set(e.target.value)}>
                         <option value="">(not set)</option>

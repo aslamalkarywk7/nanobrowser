@@ -9,9 +9,11 @@ import { rememberFromRun } from '@src/agent/memory';
 import { critiqueAnswer } from '@src/agent/critique';
 import { McpClient, mcpToolName } from '@src/store/mcp';
 import { mcpTools } from '@src/agent/mcp-tools';
-import { economyPreset, economyTurnCap } from '@src/store/economy';
+import { economyPreset, economyTurnCap, levelForReasoning } from '@src/store/economy';
 import { checkSubagentArgs, subagentSystemPrompt } from '@src/agent/subagent';
-import { evaluateSite, parseBing, parseDuckDuckGo, parseGoogle, SEARCH_ENGINES } from '@src/agent/research-tools';
+import { auditTool } from '@src/agent/audit';
+import { evaluateSite, parseSearchResults, SEARCH_ENGINES } from '@src/agent/research-tools';
+import { searchViaApi } from '@src/agent/search-api';
 import type { SearchHit } from '@src/agent/research-tools';
 import { toolsForRun } from '@src/agent/tools';
 import type { AgentTool } from '@src/agent/tools';
@@ -1072,20 +1074,30 @@ export class RunManager {
       const limit = Math.min(10, Math.max(1, Number(args.limit) || 5));
       let hits: SearchHit[] = [];
       let engine = '';
-      for (const e of SEARCH_ENGINES) {
+      // A configured search API (Tavily/Brave, free key) first; scraping is the fallback.
+      const api = ((await settingsStorage.get()) ?? DEFAULT_SETTINGS).searchApi;
+      if (api?.apiKey) {
+        try {
+          hits = await searchViaApi(api, query, limit, signal);
+          if (hits.length) engine = api.provider === 'tavily' ? 'Tavily API' : 'Brave API';
+        } catch {
+          hits = [];
+        }
+      }
+      for (const e of hits.length ? [] : SEARCH_ENGINES) {
         if (signal.aborted) return { text: 'aborted: the user stopped the run.', isError: true };
         const opened = await port.call('tabs', { action: 'open', url: e.url(query) });
         if (!opened.ok) continue;
         const tabId = (opened.data as { opened?: number } | undefined)?.opened;
         try {
-          const read = await port.call('read', { tabId, format: 'text', maxChars: 30_000, intent: 'web_search' });
+          const read = await port.call('read', {
+            tabId,
+            format: 'markdown',
+            maxChars: 30_000,
+            intent: 'web_search',
+          });
           const raw = read.ok ? read.text : '';
-          hits =
-            e.label === 'DuckDuckGo'
-              ? parseDuckDuckGo(raw)
-              : e.label === 'Bing'
-                ? parseBing(raw)
-                : parseGoogle(raw);
+          hits = parseSearchResults(raw);
           if (hits.length) {
             engine = e.label;
             break;
@@ -1122,9 +1134,15 @@ export class RunManager {
     const model = this.#models.get(parentId);
     if (!model) return { text: 'error subagents · no model is available for this run.', isError: true };
     const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
+    const hud = (index: number, question: string, state: 'running' | 'done' | 'failed', finding?: string) =>
+      this.emit(parentId, { type: 'subagent', index, question, state, ...(finding ? { finding } : {}) });
     const findings = await Promise.all(
       check.tasks.map(async (task, i) => {
-        if (signal.aborted) return `— task ${i + 1} («${task.question}»): aborted`;
+        hud(i, task.question, 'running');
+        if (signal.aborted) {
+          hud(i, task.question, 'failed');
+          return `— task ${i + 1} («${task.question}»): aborted`;
+        }
         let childId = '';
         try {
           const child = await createConversation({ mode: 'ask', title: `Sub-agent ${i + 1}` });
@@ -1166,12 +1184,18 @@ export class RunManager {
                   .map(p => (p.type === 'text' ? p.text : ''))
                   .join('\n')
               : '');
-          return `— task ${i + 1} («${task.question}»): ${end.outcome ?? end.status}${answer ? `\n${answer.trim().slice(0, 3_000)}` : ''}`;
+          const trimmed = answer.trim().slice(0, 3_000);
+          hud(i, task.question, end.status === 'failed' ? 'failed' : 'done', trimmed || undefined);
+          return `— task ${i + 1} («${task.question}»): ${end.outcome ?? end.status}${trimmed ? `\n${trimmed}` : ''}`;
         } catch (error) {
+          hud(i, task.question, 'failed');
           return `— task ${i + 1} («${task.question}»): failed — ${String((error as Error)?.message ?? error)}`;
         } finally {
           this.#models.delete(childId);
           if (childId) await this.#closeSession(childId).catch(() => undefined);
+          // The findings are already with the parent; the child's record is not kept, so parallel calls do not
+          // pile up conversations in the store.
+          if (childId) await deleteConversation(childId).catch(() => undefined);
         }
       }),
     );
@@ -1202,10 +1226,13 @@ export class RunManager {
   }
 
   #mcpClient(id: string, server: { name: string; url: string; token?: string }): McpClient {
-    const existing = this.#mcpClients.get(id);
+    // Keyed by id+url+token: editing a server's address or token in Settings invalidates the cached client,
+    // so a stale token is never sent to a new address (or the reverse).
+    const key = `${id}\u0000${server.url}\u0000${server.token ?? ''}`;
+    const existing = this.#mcpClients.get(key);
     if (existing) return existing;
     const client = new McpClient({ id, name: server.name, url: server.url, token: server.token });
-    this.#mcpClients.set(id, client);
+    this.#mcpClients.set(key, client);
     return client;
   }
 
@@ -1264,8 +1291,16 @@ export class RunManager {
     call: ToolCallRequest,
     signal: AbortSignal,
   ): Promise<{ text: string; isError: boolean }> {
-    if (call.toolName === 'subagents') return this.#subagents(conversationId, call, signal);
-    if (call.toolName.startsWith('mcp_')) return this.#mcpTool(conversationId, call, signal);
+    // Audit hook: every worker-run tool call leaves one line in this conversation's record.
+    const audited = async (
+      run: () => Promise<{ text: string; isError: boolean }>,
+    ): Promise<{ text: string; isError: boolean }> => {
+      const result = await run();
+      await auditTool(conversationId, call.toolName, String((call.input as { url?: unknown; query?: unknown })?.url ?? (call.input as { query?: unknown })?.query ?? ''), !result.isError);
+      return result;
+    };
+    if (call.toolName === 'subagents') return audited(() => this.#subagents(conversationId, call, signal));
+    if (call.toolName.startsWith('mcp_')) return audited(() => this.#mcpTool(conversationId, call, signal));
     if (call.toolName === 'critique_answer') {
       const a = (call.input ?? {}) as Record<string, unknown>;
       const draft = String(a.draft ?? '').trim();
@@ -1290,7 +1325,7 @@ export class RunManager {
       return { text: lines.join('\n'), isError: r.verdict === 'flawed' };
     }
     if (call.toolName === 'web_search' || call.toolName === 'read_page' || call.toolName === 'evaluate_site')
-      return this.#researchTool(conversationId, call, signal);
+      return audited(() => this.#researchTool(conversationId, call, signal));
     if (call.toolName !== 'save_file') return { text: `error: ${call.toolName} is not available.`, isError: true };
     const args = (call.input ?? {}) as Record<string, unknown>;
     const check = checkSave(args);
@@ -1467,7 +1502,14 @@ export class RunManager {
   async #setModel(conversationId: string, pair: LivePair): Promise<void> {
     if (!(await getConversation(conversationId))) return;
     await this.#writeLive(conversationId, pair);
-    await settingsStorage.set(s => ({ ...s, defaultModel: pair.model, reasoning: pair.reasoning }));
+    await settingsStorage.set(s => ({
+      ...s,
+      defaultModel: pair.model,
+      reasoning: pair.reasoning,
+      // Keep the intelligence level in step with the effort the user just chose, so the preset applied to the
+      // next pair-less run matches it instead of silently overriding it.
+      intelligenceLevel: levelForReasoning(pair.reasoning),
+    }));
   }
 
   /** Writes a live pair to `storage.session` and tells the conversation's panels. */
@@ -1589,7 +1631,8 @@ export class RunManager {
           void runStarted(record.model, model.reasoning, conversation.mode, model.profile.vision, this.#runs.size > 1);
         }
         // Token economy: the intelligence-level preset sets the default effort for runs started without an
-        // explicit pair (a composer choice still wins), plus the elision threshold, result cap and turn cap.
+        // explicit pair (a composer choice still wins), plus the elision threshold, result cap and turn cap. The
+        // preset wins over settings.reasoning (which the preset's own picker now writes back, see #setModel).
         const preset = economyPreset(settings.intelligenceLevel);
         if (!pair) model.reasoning = preset.reasoning;
         this.#modes.set(conversationId, conversation.mode);
@@ -1659,8 +1702,9 @@ export class RunManager {
               `The model ${model.ref.model} could not continue (${end.reason ?? 'provider error'}). Continuing with ${ref.model}.`,
             );
             await this.#notice(conversationId, `Switched to ${ref.model} and continuing.`, 'info');
+            // Only the attempt that just failed is banked here; the loop's final end is banked once, after the
+            // chain, so turns/usage are never double-counted.
             record.usage = addUsage(record.usage, end.usage);
-            record.turns += end.turns;
             model = next;
             lastModel = model;
             this.#models.set(conversationId, model);
@@ -1703,8 +1747,23 @@ export class RunManager {
         // A run that finished well counts towards the card that asks for a store rating.
         if (endOf(record.status, record.outcome) === 'success') {
           void ratingStorage.set(u => afterFinishedRun(u, new Date(), conversationId)).catch(() => undefined);
-          // Long-term memory: remember durable facts from this conversation for the next ones. Background only.
-          if (lastModel) void rememberFromRun(conversationId, lastModel, controller.signal).catch(() => undefined);
+          // Long-term memory: remember durable facts from this conversation for the next ones, and tell the user
+          // what was kept (and what the cap dropped). Background only; the run's signal still applies.
+          if (lastModel)
+            void rememberFromRun(conversationId, lastModel, controller.signal)
+              .then(async remembered => {
+                if (!remembered) return;
+                const lines = remembered.added.slice(0, 3).map(f => f.replace(/^-+\s*/, ''));
+                if (lines.length)
+                  await this.#notice(conversationId, `Remembered: ${lines.join('; ')}`, 'info').catch(() => undefined);
+                if (remembered.dropped.length)
+                  await this.#notice(
+                    conversationId,
+                    `Memory is full, so ${remembered.dropped.length} oldest fact(s) were dropped. See Settings → Memory.`,
+                    'warn',
+                  ).catch(() => undefined);
+              })
+              .catch(() => undefined);
         }
         this.#runs.delete(conversationId);
         this.#models.delete(conversationId);

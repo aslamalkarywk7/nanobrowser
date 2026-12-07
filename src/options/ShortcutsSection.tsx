@@ -51,7 +51,7 @@ export function ShortcutsSection() {
                     aria-pressed={!!s.pinned}
                     aria-label={`${s.pinned ? t('shortcut.unpin') : t('shortcut.pin')} /${s.name}`}
                     title={s.pinned ? t('shortcut.unpin') : t('shortcut.pin')}
-                    className={`-ml-1 flex size-7 items-center justify-center rounded-lg hover:bg-nb-surface ${s.pinned ? 'text-amber-500' : 'text-nb-muted hover:text-nb-fg'}`}
+                    className={`-ms-1 flex size-7 items-center justify-center rounded-lg hover:bg-nb-surface ${s.pinned ? 'text-amber-500' : 'text-nb-muted hover:text-nb-fg'}`}
                     onClick={() => void setPinned(s.id, !s.pinned)}>
                     <StarIcon filled={!!s.pinned} size={16} />
                   </button>

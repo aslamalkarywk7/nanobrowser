@@ -138,7 +138,7 @@ function WelcomeStep() {
       <p>{t('welcome.intro')}</p>
       <div>
         <p>{t('welcome.examples')}</p>
-        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+        <ul className="mt-2 flex list-disc flex-col gap-1 ps-5">
           {EXAMPLES.map(key => (
             <li key={key}>{t(key)}</li>
           ))}
@@ -178,7 +178,7 @@ function ModelStep() {
             type="button"
             role="radio"
             aria-checked={choice === o.id}
-            className={`flex flex-col gap-1 rounded-xl border bg-nb-bg px-5 py-4 text-left transition-colors ${choice === o.id ? 'border-nb-accent ring-2 ring-nb-accent/20' : 'border-nb-border hover:border-nb-accent/40'}`}
+            className={`flex flex-col gap-1 rounded-xl border bg-nb-bg px-5 py-4 text-start transition-colors ${choice === o.id ? 'border-nb-accent ring-2 ring-nb-accent/20' : 'border-nb-border hover:border-nb-accent/40'}`}
             onClick={() => setChoice(o.id)}>
             <span className="text-base">{t(o.label)}</span>
             <span className="text-sm leading-relaxed text-nb-muted">{t(o.hint)}</span>

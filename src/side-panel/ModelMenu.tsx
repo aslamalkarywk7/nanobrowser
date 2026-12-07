@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReasoningEffort, ReasoningSupport } from '@src/llm/catalogue';
 import type { ModelRef } from '@src/store/types';
+import { ECONOMY_LEVELS } from '@src/store/economy';
+import type { EconomyLevel } from '@src/store/economy';
 import { t } from '@src/ui/i18n';
 import { CheckIcon, ChevronIcon } from '@src/ui/icons';
 
@@ -42,6 +44,8 @@ export function ModelMenu({
   running,
   onModel,
   onReasoning,
+  intelligenceLevel,
+  onIntelligence,
 }: {
   models: ModelChoice[];
   model: ModelRef | null;
@@ -50,6 +54,9 @@ export function ModelMenu({
   running: boolean;
   onModel: (model: ModelRef) => void;
   onReasoning: (reasoning: ReasoningEffort) => void;
+  /** The intelligence level (token economy preset); changing it also sets the default effort. */
+  intelligenceLevel?: EconomyLevel;
+  onIntelligence?: (level: EconomyLevel) => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -143,7 +150,7 @@ export function ModelMenu({
                 // One Tab stop for the list, so Tab goes on to the effort row; the arrow keys move within it.
                 tabIndex={sameRef(model, m.ref) || (!chosen && m === models[0]) ? 0 : -1}
                 data-value={valueOf(m.ref)}
-                className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
+                className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-start hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
                 onClick={() => {
                   close();
                   if (!sameRef(model, m.ref)) onModel(m.ref);
@@ -154,6 +161,9 @@ export function ModelMenu({
             ))}
           </div>
           {row ? <EffortRow row={row} value={reasoning} onReasoning={onReasoning} running={running} /> : null}
+          {onIntelligence && intelligenceLevel ? (
+            <IntelligenceRow level={intelligenceLevel} onLevel={onIntelligence} running={running} />
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -210,6 +220,43 @@ function EffortRow({
           </button>
         ))}
       </div>
+      {running ? <span className="text-nb-muted">{t('composer.reasoningNextRun')}</span> : null}
+    </div>
+  );
+}
+
+/** The intelligence-level row: economy preset in one tap, with its hint underneath. */
+function IntelligenceRow({
+  level,
+  onLevel,
+  running,
+}: {
+  level: EconomyLevel;
+  onLevel: (level: EconomyLevel) => void;
+  running: boolean;
+}) {
+  return (
+    <div className="mt-1 flex flex-col gap-1.5 border-t border-nb-border px-3 pb-1.5 pt-2">
+      <span id="nb-intelligence-label" className="text-nb-muted">
+        {t('economy.level')}
+      </span>
+      <div role="radiogroup" aria-labelledby="nb-intelligence-label" className="flex flex-wrap gap-1">
+        {ECONOMY_LEVELS.map(l => (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={l === level}
+            data-value={l}
+            className={`flex-1 whitespace-nowrap rounded-full border px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-accent/40 ${l === level ? 'border-nb-accent bg-nb-accent/10 font-medium text-nb-fg' : 'border-nb-border text-nb-muted hover:text-nb-fg'}`}
+            onClick={() => {
+              if (l !== level) onLevel(l);
+            }}>
+            {t(`economy.${l}` as Parameters<typeof t>[0])}
+          </button>
+        ))}
+      </div>
+      <span className="text-nb-muted">{t(`economy.${level}Hint` as Parameters<typeof t>[0])}</span>
       {running ? <span className="text-nb-muted">{t('composer.reasoningNextRun')}</span> : null}
     </div>
   );

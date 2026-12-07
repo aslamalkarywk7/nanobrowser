@@ -44,6 +44,8 @@ export interface Settings {
   intelligenceLevel: 'economy' | 'balanced' | 'quality' | 'maximum';
   /** Long-term memory: facts about the user extracted from finished conversations; shown, editable in Settings. */
   longTermMemory: string;
+  /** Optional search API (Tavily or Brave) for `web_search`; with no key, the search pages are scraped instead. */
+  searchApi: { provider: 'tavily' | 'brave'; apiKey: string } | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -66,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fallbackModels: [],
   longTermMemory: '',
   intelligenceLevel: 'quality',
+  searchApi: null,
 };
 
 /** Stored settings over the defaults, so a field added later has its default. */

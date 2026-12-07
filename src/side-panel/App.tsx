@@ -2,6 +2,7 @@
 // never reads the conversation stores.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { capabilityOf, DEFAULT_SETTINGS, keysStorage, providersStorage, settingsStorage } from '@src/store/settings';
+import { economyPreset } from '@src/store/economy';
 import type { ProviderConfig } from '@src/store/settings';
 import type { LivePair, ModelRef, PermissionMode } from '@src/store/types';
 import { makePair } from '@src/llm/profiles';
@@ -24,7 +25,7 @@ import { NoticeCard } from './NoticeCard';
 import { WhatsNewCard, useWhatsNew } from './WhatsNewCard';
 import { RatingCard, ratingMovedOn, useRatingCard } from './RatingCard';
 import { TabBar } from './TabBar';
-import { QueueList, RunBar } from './RunControls';
+import { QueueList, RunBar, SubagentHud } from './RunControls';
 import type { MessageKey } from '@src/ui/i18n';
 import type { PanelCommand } from '@src/ui/protocol';
 import en from '@src/ui/locales/en.json';
@@ -376,7 +377,7 @@ export function App() {
           rel="noreferrer"
           title={t('panel.website')}
           aria-label={t('panel.website')}
-          className="ml-1 flex shrink-0 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent">
+          className="ms-1 flex shrink-0 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent">
           <LogoMark size={20} />
         </a>
         {/* The title is for screen readers only; the header shows the mark and three buttons. */}
@@ -489,6 +490,7 @@ export function App() {
         prompts={state.prompts}
         answer={(promptId, answer) => client?.send({ type: 'answer', promptId, answer })}
       />
+      <SubagentHud items={state.subagents} />
       <RunBar
         status={state.status}
         onContinue={() => state.conversationId && startRun({ type: 'continue', conversationId: state.conversationId })}
@@ -600,6 +602,11 @@ export function App() {
         deepResearch={deepResearch}
         onDeepResearch={setDeepResearch}
         reasoning={reasoning}
+        intelligenceLevel={settings.intelligenceLevel}
+        onIntelligence={level => {
+          void settingsStorage.set(s => ({ ...s, intelligenceLevel: level }));
+          if (model) choose({ model, reasoning: economyPreset(level).reasoning });
+        }}
         onModel={next => choose({ model: next, reasoning })}
         onReasoning={next => model && choose({ model, reasoning: next })}
       />

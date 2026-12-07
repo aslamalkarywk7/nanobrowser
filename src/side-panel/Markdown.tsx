@@ -181,7 +181,7 @@ const components: Components = {
         <pre className="overflow-x-auto rounded-lg border border-nb-border bg-nb-surface/60 p-3 text-xs">
           {children}
         </pre>
-        <div className="absolute right-1 top-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+        <div className="absolute end-1 top-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
           <CopyButton text={code} label={t('markdown.copy')} />
         </div>
       </div>

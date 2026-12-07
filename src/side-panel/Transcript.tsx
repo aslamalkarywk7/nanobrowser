@@ -262,7 +262,7 @@ function ItemView({
       <p className={`text-xs ${tone}`}>
         {noticeText(item.text)}
         {retry && actions?.idle ? (
-          <button type="button" className={`${action} ml-2 underline`} onClick={() => actions.retry()}>
+          <button type="button" className={`${action} ms-2 underline`} onClick={() => actions.retry()}>
             {t('msg.retry')}
           </button>
         ) : null}
@@ -331,7 +331,7 @@ function UserMessage({
   if (editing) {
     return (
       <form
-        className="ml-8 flex flex-col gap-1"
+        className="ms-8 flex flex-col gap-1"
         onSubmit={e => {
           e.preventDefault();
           setEditing(false);
@@ -356,12 +356,12 @@ function UserMessage({
     );
   }
   return (
-    <div className="group relative ml-8 flex flex-col items-end">
+    <div className="group relative ms-8 flex flex-col items-end">
       <div
         className="flex max-w-full flex-col gap-1 whitespace-pre-wrap break-words rounded-2xl bg-nb-surface px-3.5 py-2 text-[15px] leading-normal"
         data-role="user">
         {(quotes ?? []).map((q, i) => (
-          <blockquote key={i} className="border-l-2 border-nb-sky pl-2 text-xs">
+          <blockquote key={i} className="border-l-2 border-nb-sky ps-2 text-xs">
             <span className="line-clamp-3 italic">“{q.text}”</span>
             <span className="block truncate text-nb-muted">{q.title || q.url}</span>
           </blockquote>
@@ -371,7 +371,7 @@ function UserMessage({
       </div>
       {/* Over the gap below the message, shown on hover or while a button in it has focus; the buttons stay in place
           for the keyboard. */}
-      <div className="absolute right-0 top-full z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <div className="absolute end-0 top-full z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         <Time at={at} now={now} />
         <CopyButton text={text} />
         {actions?.idle ? (
@@ -448,7 +448,7 @@ function RunView({
       )}
       {/* Model, tokens and cost stay in the conversation's record and are not shown for now. */}
       {settled && streaming?.id !== last.id ? (
-        <div className="-ml-1 flex items-center gap-0.5">
+        <div className="-ms-1 flex items-center gap-0.5">
           {answer ? <CopyButton text={answer} /> : null}
           <Time at={last.at} now={now} />
         </div>

@@ -15,6 +15,7 @@ import { ModeMenu } from '@src/ui/mode-menu';
 import { ModelMenu } from './ModelMenu';
 import type { ModelChoice } from './ModelMenu';
 import type { ReasoningEffort } from '@src/llm/catalogue';
+import type { EconomyLevel } from '@src/store/economy';
 import { CloseIcon, FileIcon, MicIcon, PlusIcon, ResearchIcon, SendIcon, SpinnerIcon, StarIcon, StopIcon } from '@src/ui/icons';
 
 type VoicePhase = 'idle' | 'starting' | 'recording' | 'transcribing';
@@ -186,6 +187,8 @@ export function Composer({
   noModel = false,
   deepResearch = false,
   onDeepResearch,
+  intelligenceLevel,
+  onIntelligence,
 }: {
   active: boolean;
   mode: PermissionMode;
@@ -194,6 +197,9 @@ export function Composer({
   /** The conversation's reasoning effort, shown in the model picker. */
   reasoning?: ReasoningEffort;
   onReasoning?: (reasoning: ReasoningEffort) => void;
+  /** The token-economy intelligence level, set in the model picker. */
+  intelligenceLevel?: EconomyLevel;
+  onIntelligence?: (level: EconomyLevel) => void;
   /** The user's earlier prompts, oldest first, for ↑. */
   history: string[];
   /** Text to put back into the input (queued messages returned on Stop). */
@@ -563,11 +569,11 @@ export function Composer({
                       e.stopPropagation();
                       setMenu(false);
                     }}
-                    className="absolute bottom-9 left-0 z-10 flex w-52 flex-col rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
+                    className="absolute bottom-9 start-0 z-10 flex w-52 flex-col rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
                     <button
                       type="button"
                       role="menuitem"
-                      className="rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
+                      className="rounded-lg px-3 py-1.5 text-start hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
                       onClick={() => {
                         setMenu(false);
                         picker.current?.click();
@@ -578,7 +584,7 @@ export function Composer({
                       <button
                         type="button"
                         role="menuitem"
-                        className="rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
+                        className="rounded-lg px-3 py-1.5 text-start hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
                         onClick={() => {
                           setMenu(false);
                           onScreenshot();
@@ -614,6 +620,8 @@ export function Composer({
             running={active}
             onModel={onModel}
             onReasoning={next => onReasoning?.(next)}
+            intelligenceLevel={intelligenceLevel}
+            onIntelligence={onIntelligence}
           />
           {onDeepResearch ? (
             <button

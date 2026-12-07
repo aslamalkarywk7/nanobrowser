@@ -34,6 +34,8 @@ export interface PanelState {
   attached: Array<{ ref: AttachmentRef; preview?: string }>;
   /** Selections sent with "Ask Nanobrowser about this", oldest first; the app takes them. */
   selections: Array<{ text: string; url: string; title: string }>;
+  /** Live sub-agent chips for the current `subagents` call, by index. */
+  subagents: Array<{ index: number; question: string; state: 'running' | 'done' | 'failed'; finding?: string }>;
 }
 
 export const INITIAL: PanelState = {
@@ -52,6 +54,7 @@ export const INITIAL: PanelState = {
   tabs: [],
   attached: [],
   selections: [],
+  subagents: [],
 };
 
 function upsert(entries: DisplayEntry[], entry: DisplayEntry): DisplayEntry[] {
@@ -131,6 +134,13 @@ export function reduce(state: PanelState, event: PanelEvent): PanelState {
       return { ...state, selections: [...state.selections, { text: event.text, url: event.url, title: event.title }] };
     case 'attached':
       return { ...state, attached: [...state.attached, { ref: event.ref, preview: event.preview }] };
+    case 'subagent': {
+      const i = state.subagents.findIndex(s => s.index === event.index);
+      const chip = { index: event.index, question: event.question, state: event.state, finding: event.finding };
+      const subagents =
+        i < 0 ? [...state.subagents, chip] : state.subagents.map((s, j) => (j === i ? chip : s));
+      return { ...state, subagents };
+    }
     default:
       return state;
   }

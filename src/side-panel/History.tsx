@@ -48,7 +48,7 @@ export function HistoryDrawer({
             (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[type="search"]')?.focus();
           }}
           className="fixed inset-0 flex flex-col gap-3 bg-nb-canvas px-4 pb-3 pt-4 focus:outline-none">
-          <div className="flex items-center gap-2 pl-1">
+          <div className="flex items-center gap-2 ps-1">
             <Dialog.Title className="flex-1 text-2xl font-semibold tracking-tight">{t('history.heading')}</Dialog.Title>
             <Dialog.Close
               className="flex size-8 items-center justify-center rounded-lg text-nb-muted hover:bg-nb-surface hover:text-nb-fg"
@@ -167,10 +167,10 @@ function HistoryRow({
 
   return (
     <li
-      className={`group flex items-center gap-1 rounded-xl border bg-nb-bg/80 pr-2 shadow-sm transition-colors hover:border-nb-accent/30 hover:bg-nb-bg ${current ? 'border-nb-accent/40' : 'border-nb-border/60'}`}>
+      className={`group flex items-center gap-1 rounded-xl border bg-nb-bg/80 pe-2 shadow-sm transition-colors hover:border-nb-accent/30 hover:bg-nb-bg ${current ? 'border-nb-accent/40' : 'border-nb-border/60'}`}>
       <button
         type="button"
-        className="flex min-w-0 flex-1 flex-col gap-1 py-3 pl-4 text-left"
+        className="flex min-w-0 flex-1 flex-col gap-1 py-3 ps-4 text-start"
         title={new Date(item.updatedAt).toLocaleString()}
         aria-current={current || undefined}
         onClick={onOpen}>

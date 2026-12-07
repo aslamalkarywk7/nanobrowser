@@ -248,7 +248,7 @@ function SafetySettings() {
       <label className="block text-xs">
         Confirm actions
         <select
-          className="ml-2 rounded border border-slate-300 p-1"
+          className="ms-2 rounded border border-slate-300 p-1"
           value={state.confirmPolicy}
           onChange={e => void setPolicy(e.target.value)}>
           <option value="sensitive">that submit, pay or delete (default)</option>

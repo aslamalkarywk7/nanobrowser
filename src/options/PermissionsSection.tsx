@@ -71,7 +71,7 @@ export function PermissionsSection() {
         <div className="flex flex-col gap-4">
           {sites.length ? (
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-nb-muted">
+              <thead className="text-start text-xs text-nb-muted">
                 <tr>
                   <th className="pb-2 font-normal">{t('perm.site')}</th>
                   <th className="pb-2 font-normal">{t('perm.rule')}</th>
@@ -94,7 +94,7 @@ export function PermissionsSection() {
                       </Select>
                     </td>
                     <td className="py-2 text-xs">{date(entry.setAt)}</td>
-                    <td className="py-2 text-right">
+                    <td className="py-2 text-end">
                       <button
                         type="button"
                         className="rounded-md p-1.5 text-nb-muted hover:bg-nb-surface hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent"
@@ -137,7 +137,7 @@ export function PermissionsSection() {
               <option value="ask">{t('perm.ask')}</option>
               <option value="block">{t('perm.block')}</option>
             </Select>
-            <Button type="submit" variant="primary" className="ml-4">
+            <Button type="submit" variant="primary" className="ms-4">
               {t('perm.add')}
             </Button>
             {error ? <span className="text-xs text-red-700 dark:text-red-300">{t('perm.badSite')}</span> : null}

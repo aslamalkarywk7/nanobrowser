@@ -67,7 +67,8 @@ export class McpClient {
       method: 'POST',
       headers: await this.#headers(),
       body: JSON.stringify(body),
-      signal,
+      // A hung server must not hang the run: 30s per request, still cancellable by the run's signal.
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
     });
     const sid = response.headers.get('mcp-session-id');
     if (sid) this.#sessionId = sid;
@@ -81,7 +82,7 @@ export class McpClient {
       method: 'POST',
       headers: await this.#headers(),
       body: JSON.stringify(body),
-      signal,
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
     }).catch(() => undefined);
   }
 

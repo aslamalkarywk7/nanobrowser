@@ -68,7 +68,7 @@ export function WhatsNewCard({ release }: { release: string }) {
       aria-label={t('whatsNew.title', { version: release })}
       className="flex flex-col gap-2.5 rounded-2xl border border-nb-border bg-nb-bg p-3.5 text-sm shadow-soft">
       <h2 className="font-semibold text-nb-fg">{t('whatsNew.title', { version: release })}</h2>
-      <ul className="flex list-disc flex-col gap-1.5 pl-5 leading-relaxed text-nb-fg marker:text-nb-muted">
+      <ul className="flex list-disc flex-col gap-1.5 ps-5 leading-relaxed text-nb-fg marker:text-nb-muted">
         {WHATS_NEW[release].map(key => (
           <li key={key}>
             {t(key)}

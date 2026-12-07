@@ -27,6 +27,13 @@ export const ECONOMY_PRESETS: Record<EconomyLevel, EconomyPreset> = {
 
 export const ECONOMY_LEVELS: readonly EconomyLevel[] = ['economy', 'balanced', 'quality', 'maximum'];
 
+/** The intelligence level whose default effort matches a chosen reasoning effort. */
+export function levelForReasoning(reasoning: ReasoningEffort): EconomyLevel {
+  if (reasoning === 'low' || reasoning === 'none') return 'economy';
+  if (reasoning === 'medium') return 'balanced';
+  return 'quality';
+}
+
 /** The preset for a stored level, defaulting to balanced for anything unknown. */
 export function economyPreset(level: string | undefined): EconomyPreset {
   return (level && level in ECONOMY_PRESETS ? ECONOMY_PRESETS[level as EconomyLevel] : ECONOMY_PRESETS.balanced);

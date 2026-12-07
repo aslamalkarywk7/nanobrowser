@@ -72,7 +72,7 @@ export function ModeMenu({
         data-label={label}
         data-value={mode}
         title={title}
-        className={`flex items-center gap-1 whitespace-nowrap rounded-full border font-medium ${large ? 'py-1.5 pl-3.5 pr-2.5 text-sm' : 'py-1 pl-2.5 pr-1.5 text-xs'} focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-accent/40 ${mode === 'auto' ? 'border-nb-auto/60 bg-nb-auto/10 text-nb-auto' : 'border-nb-border bg-nb-bg text-nb-fg'}`}
+        className={`flex items-center gap-1 whitespace-nowrap rounded-full border font-medium ${large ? 'py-1.5 pe-2.5 ps-3.5 text-sm' : 'py-1 pe-1.5 ps-2.5 text-xs'} focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-accent/40 ${mode === 'auto' ? 'border-nb-auto/60 bg-nb-auto/10 text-nb-auto' : 'border-nb-border bg-nb-bg text-nb-fg'}`}
         onClick={() => setOpen(o => !o)}>
         {t(current.name)}
         <ChevronIcon size={large ? 14 : 12} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} />
@@ -95,7 +95,7 @@ export function ModeMenu({
               items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
             }
           }}
-          className={`absolute z-10 flex flex-col rounded-xl border border-nb-border bg-nb-bg p-1 shadow-pop ${large ? 'left-0 top-full mt-1 w-64 text-sm sm:left-auto sm:right-0' : 'bottom-9 left-0 w-56 text-xs'}`}>
+          className={`absolute z-10 flex flex-col rounded-xl border border-nb-border bg-nb-bg p-1 shadow-pop ${large ? 'start-0 top-full mt-1 w-64 text-sm sm:end-0 sm:start-auto' : 'bottom-9 start-0 w-56 text-xs'}`}>
           {MODES.map(m => (
             <button
               key={m.mode}
@@ -103,7 +103,7 @@ export function ModeMenu({
               role="menuitemradio"
               aria-checked={m.mode === mode}
               data-value={m.mode}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
+              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-start hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
               onClick={() => {
                 close();
                 if (m.mode !== mode) onMode(m.mode);

@@ -453,7 +453,7 @@ function ChoiceMenu({
         aria-expanded={open}
         data-label={label}
         data-value={current.value}
-        className="flex items-center gap-2 rounded-lg border border-nb-border bg-nb-bg py-1.5 pl-2.5 pr-2 text-sm focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
+        className="flex items-center gap-2 rounded-lg border border-nb-border bg-nb-bg py-1.5 pe-2 ps-2.5 text-sm focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
         onClick={() => setOpen(o => !o)}>
         {current.label}
         {current.free ? (
@@ -482,7 +482,7 @@ function ChoiceMenu({
               items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
             }
           }}
-          className={`absolute left-0 z-10 flex max-h-80 w-64 flex-col overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-sm shadow-pop ${above ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
+          className={`absolute start-0 z-10 flex max-h-80 w-64 flex-col overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-sm shadow-pop ${above ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
           {choices.map(c => (
             <button
               key={c.value}
@@ -490,7 +490,7 @@ function ChoiceMenu({
               role="menuitemradio"
               aria-checked={c.value === value}
               data-value={c.value}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
+              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-start hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
               onClick={() => {
                 close();
                 onChoose(c.value);
@@ -944,7 +944,7 @@ export function KeyInput({
     <div className={`relative min-w-0 ${className}`}>
       <Input
         aria-label={label}
-        className="w-full pr-9"
+        className="w-full pe-9"
         type={shown ? 'text' : 'password'}
         autoComplete="off"
         spellCheck={false}
@@ -956,7 +956,7 @@ export function KeyInput({
         type="button"
         aria-label={toggle}
         title={toggle}
-        className={`absolute right-1 top-1/2 -translate-y-1/2 ${ICON_BUTTON}`}
+        className={`absolute end-1 top-1/2 -translate-y-1/2 ${ICON_BUTTON}`}
         onClick={() => setShown(s => !s)}>
         {shown ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
       </button>
@@ -986,7 +986,7 @@ function ModelChip({
             `${t('models.testOk', { ms: result.ms })}${result.tested?.reasons !== undefined ? ` · ${t(result.tested.reasons ? 'models.reasons' : 'models.noReasoning')}` : ''}`
           : undefined
       }
-      className={`group flex items-center gap-1.5 rounded-lg border py-1 pl-2.5 pr-1 ${model.noToolCalling ? 'border-red-300 dark:border-red-800' : 'border-nb-border'} bg-nb-surface`}>
+      className={`group flex items-center gap-1.5 rounded-lg border py-1 pe-1 ps-2.5 ${model.noToolCalling ? 'border-red-300 dark:border-red-800' : 'border-nb-border'} bg-nb-surface`}>
       {passed ? <CheckIcon size={14} className="text-emerald-600 dark:text-emerald-400" /> : null}
       <span className="font-mono">{model.name}</span>
       {testing ? <span className="text-nb-muted">· {t('models.testing')}</span> : null}
@@ -1032,7 +1032,7 @@ export function ListedCount({
       {partial ? (
         <button
           type="button"
-          className="ml-2 text-nb-link underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent"
+          className="ms-2 text-nb-link underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent"
           onClick={onShowAll}>
           {t('models.showAll')}
         </button>

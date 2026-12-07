@@ -69,14 +69,14 @@ export function ShortcutEditor({
       <Field label={t('shortcut.name')} hint={t('shortcut.nameHint', { name: draft.name || 'name' })}>
         {/* The "/" is drawn before the field and is not part of the name, so a typed or pasted one is dropped. */}
         <div className="flex items-center rounded-lg border border-nb-border bg-nb-bg focus-within:border-nb-accent focus-within:ring-2 focus-within:ring-nb-accent/25">
-          <span aria-hidden className="select-none pl-2.5 font-mono text-sm text-nb-muted">
+          <span aria-hidden className="select-none ps-2.5 font-mono text-sm text-nb-muted">
             /
           </span>
           <input
             aria-label={t('shortcut.name')}
             value={draft.name}
             maxLength={64}
-            className="min-w-0 flex-1 rounded-lg bg-transparent py-1.5 pl-0.5 pr-2.5 font-mono text-sm focus:outline-none"
+            className="min-w-0 flex-1 rounded-lg bg-transparent py-1.5 pe-2.5 ps-0.5 font-mono text-sm focus:outline-none"
             onChange={e => set({ name: e.target.value.toLowerCase().replace(/\//g, '').replace(/\s+/g, '-') })}
           />
         </div>

@@ -31,7 +31,7 @@ export function LogTab() {
           <li key={`${entry.at}-${i}`} className="rounded border border-slate-200">
             <button
               type="button"
-              className="flex w-full gap-2 p-1 text-left"
+              className="flex w-full gap-2 p-1 text-start"
               onClick={() => setOpen(open === i ? null : i)}>
               <span className="text-slate-500">{entry.at.slice(11, 23)}</span>
               <span className={entry.ok ? 'text-green-700' : 'text-red-700'}>

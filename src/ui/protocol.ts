@@ -189,7 +189,9 @@ export type AgentEvent =
   | { type: 'tool_execution_update'; messageId: string; row: ToolRow }
   | { type: 'tool_execution_end'; messageId: string; row: ToolRow }
   /** Compaction ran. */
-  | { type: 'compacted'; tokensBefore: number; tokensAfter: number };
+  | { type: 'compacted'; tokensBefore: number; tokensAfter: number }
+  /** A sub-agent's state changed: its question, running or finished, and its finding when done. */
+  | { type: 'subagent'; index: number; question: string; state: 'running' | 'done' | 'failed'; finding?: string };
 
 export type PanelEventBody =
   | AgentEvent

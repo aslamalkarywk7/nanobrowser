@@ -123,8 +123,15 @@ export async function extractMemory(
   return bullets.length ? bullets : null;
 }
 
-/** Merges new bullets into the stored memory, keeping the newest last and the whole within MEMORY_MAX characters. */
-export function mergeMemory(existing: string, bullets: string[]): string {
+/**
+ * Merges new bullets into the stored memory, keeping the newest last and the whole within MEMORY_MAX characters.
+ * The oldest facts are dropped first when the cap is hit, and reported in `dropped` so the run can tell the user
+ * what was forgotten — never a silent cut of the newest facts.
+ */
+export function mergeMemory(
+  existing: string,
+  bullets: string[],
+): { text: string; added: string[]; dropped: string[] } {
   const norm = (s: string) => s.toLowerCase().replace(/^-+\s*/, '').trim();
   const seen = new Set(existing.split('\n').map(norm).filter(Boolean));
   const kept = existing
@@ -132,26 +139,35 @@ export function mergeMemory(existing: string, bullets: string[]): string {
     .map(l => l.trim())
     .filter(l => l.startsWith('-'));
   const fresh = bullets.map(b => b.trim().replace(/^-+\s*/, '- ')).filter(b => b.length > 3 && !seen.has(norm(b)));
-  return [...kept, ...fresh].join('\n').slice(0, MEMORY_MAX).trim();
+  const all = [...kept, ...fresh];
+  // Drop from the front (the oldest) until the joined text fits, so the newest facts always survive.
+  const dropped: string[] = [];
+  while (all.join('\n').length > MEMORY_MAX && all.length > 1) dropped.push(all.shift()!);
+  return { text: all.join('\n').trim(), added: fresh.filter(f => all.includes(f)), dropped };
 }
 
 /**
  * Extracts and stores memory after a run. Fire and forget: a failure or an abort leaves the stored memory untouched.
- * Never overwrites text the user edited since the extraction started.
+ * Never overwrites text the user edited since the extraction started. Returns what changed, so the caller can tell
+ * the user what was remembered (and what was dropped to stay within the cap).
  */
 export async function rememberFromRun(
   conversationId: string,
   model: ResolvedModel,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<{ added: string[]; dropped: string[] } | null> {
   const before = (await settingsStorage.get()) ?? (null as Settings | null);
   const existing = before?.longTermMemory ?? '';
   const branch = await activeBranch(conversationId);
   const bullets = await extractMemory(model, branch, existing, signal);
-  if (!bullets?.length || signal?.aborted) return;
+  if (!bullets?.length || signal?.aborted) return null;
+  let outcome: { added: string[]; dropped: string[] } | null = null;
   await settingsStorage.set(s => {
     if (s.longTermMemory !== existing) return s;
     const merged = mergeMemory(s.longTermMemory, bullets);
-    return merged === s.longTermMemory ? s : { ...s, longTermMemory: merged };
+    if (merged.text === s.longTermMemory) return s;
+    outcome = { added: merged.added, dropped: merged.dropped };
+    return { ...s, longTermMemory: merged.text };
   });
+  return outcome;
 }

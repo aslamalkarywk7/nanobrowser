@@ -168,7 +168,45 @@ export interface SearchHit {
   snippet: string;
 }
 
-/** DuckDuckGo's html endpoint: result links carry the real URL in a `uddg` parameter. */
+/**
+ * Extracts search hits from a `read` result in markdown format, which is what the layer actually returns:
+ * links as `[title](url)`. The snippet is the next plain-text line after the link, when there is one.
+ * DuckDuckGo's html endpoint rewrites result URLs through a `uddg` parameter; both the raw and the
+ * rewritten form are handled, and the engine's own pages are skipped.
+ */
+export function parseSearchResults(markdown: string): SearchHit[] {
+  const hits: SearchHit[] = [];
+  const seen = new Set<string>();
+  const lines = markdown.split('\n');
+  for (let i = 0; i < lines.length && hits.length < 10; i++) {
+    const m = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/.exec(lines[i]);
+    if (!m) continue;
+    const title = decodeHtml(m[1]).replace(/\s+/g, ' ').trim();
+    let url = decodeHtml(m[2]).replaceAll('&amp;', '&');
+    try {
+      const u = new URL(url);
+      url = u.searchParams.get('uddg') ?? u.href;
+    } catch {
+      continue;
+    }
+    if (!title || !url || seen.has(url)) continue;
+    if (/(^|\.)(duckduckgo\.com|bing\.com|google\.[a-z.]+)$/.test(new URL(url).hostname)) continue;
+    seen.add(url);
+    let snippet = '';
+    for (let j = i + 1; j < Math.min(i + 3, lines.length); j++) {
+      const next = lines[j].trim().replace(/\s+/g, ' ');
+      if (next && !next.startsWith('[') && !next.startsWith('#')) {
+        snippet = next.slice(0, 300);
+        break;
+      }
+    }
+    hits.push({ title, url, snippet });
+  }
+  return hits;
+}
+
+/** DuckDuckGo's html endpoint: result links carry the real URL in a `uddg` parameter.
+ *  Kept for the raw-HTML fallback path; the markdown parse above is what the layer returns. */
 export function parseDuckDuckGo(html: string): SearchHit[] {
   const hits: SearchHit[] = [];
   const re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
@@ -187,7 +225,7 @@ export function parseDuckDuckGo(html: string): SearchHit[] {
   return hits;
 }
 
-/** Bing results: anchors inside `b_algo` blocks. */
+/** Bing results: anchors inside `b_algo` blocks (raw-HTML fallback path). */
 export function parseBing(html: string): SearchHit[] {
   const hits: SearchHit[] = [];
   const re = /<li class="b_algo"[\s\S]*?<h2[^>]*><a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
@@ -199,7 +237,7 @@ export function parseBing(html: string): SearchHit[] {
   return hits;
 }
 
-/** Google results: anchors with `/url?q=` or direct hrefs inside result blocks. */
+/** Google results: anchors with `/url?q=` or direct hrefs inside result blocks (raw-HTML fallback path). */
 export function parseGoogle(html: string): SearchHit[] {
   const hits: SearchHit[] = [];
   const re = /<a[^>]+href="(?:\/url\?q=|\/search\?q=)?(https?:\/\/[^"&]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;

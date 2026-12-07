@@ -94,7 +94,7 @@ export function ScenariosTab() {
                   <li key={s.id} className="rounded border border-slate-200 p-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className={`mr-2 rounded px-1.5 py-0.5 text-xs font-medium ${badge}`}>
+                        <span className={`me-2 rounded px-1.5 py-0.5 text-xs font-medium ${badge}`}>
                           {running === s.id ? 'running' : !r ? 'not run' : r.pass ? 'pass' : 'fail'}
                         </span>
                         <span className="font-medium">{s.title}</span>

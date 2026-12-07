@@ -194,7 +194,7 @@ function InputCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
   const site = plain(d.site);
   return (
     <Frame title={t('card.input.title')} tone="agent">
-      <blockquote className="border-l-2 border-nb-sky pl-2">{plain(d.message)}</blockquote>
+      <blockquote className="border-l-2 border-nb-sky ps-2">{plain(d.message)}</blockquote>
       <Line muted>{t('card.onSite', { site: site || t('card.noSite') })}</Line>
       <Line muted>{t('card.input.noSecrets')}</Line>
       {held !== null && held === value ? (
@@ -230,12 +230,19 @@ function InputCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
 }
 
 function ConfirmCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
+  const d = prompt.data as { question?: string; title?: string; detail?: string };
+  const isMcp = d.question === 'mcp-tool';
   return (
-    <Frame title={t('card.confirm.moveTab')} tone="agent">
-      <Line muted>{plain(prompt.data.title)}</Line>
+    <Frame title={isMcp ? t('card.confirm.mcp') : t('card.confirm.moveTab')} tone="agent">
+      <Line muted>{plain(d.title)}</Line>
+      {d.detail ? (
+        <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[11px]">
+          {plain(d.detail)}
+        </pre>
+      ) : null}
       <Buttons>
         <button type="button" className={primary} onClick={() => answer('yes')}>
-          {t('card.yes')}
+          {isMcp ? t('card.confirm.allow') : t('card.yes')}
         </button>
         <button type="button" className={secondary} onClick={() => answer('no')}>
           {t('card.no')}

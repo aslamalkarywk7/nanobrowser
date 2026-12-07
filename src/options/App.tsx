@@ -74,14 +74,14 @@ export function App() {
                     href={websiteUrl('/docs', 'settings')}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-lg px-3 py-2.5 text-left text-[15px] text-nb-fg/80 transition-colors hover:bg-nb-surface/60 hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent">
+                    className="rounded-lg px-3 py-2.5 text-start text-[15px] text-nb-fg/80 transition-colors hover:bg-nb-surface/60 hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent">
                     {t('settings.nav.help')}
                   </a>
                 ) : null}
                 <button
                   type="button"
                   aria-current={s.id === section ? 'page' : undefined}
-                  className={`rounded-lg px-3 py-2.5 text-left text-[15px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent ${s.id === section ? 'bg-nb-surface text-nb-fg' : 'text-nb-fg/80 hover:bg-nb-surface/60 hover:text-nb-fg'}`}
+                  className={`rounded-lg px-3 py-2.5 text-start text-[15px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent ${s.id === section ? 'bg-nb-surface text-nb-fg' : 'text-nb-fg/80 hover:bg-nb-surface/60 hover:text-nb-fg'}`}
                   onClick={() => go(s.id)}>
                   {t(s.label)}
                 </button>

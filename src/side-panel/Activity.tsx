@@ -85,7 +85,7 @@ export function Activity({ rows, phase, start, end }: { rows: ToolRow[]; phase?:
         <button
           type="button"
           aria-expanded={open}
-          className="flex items-center gap-1.5 self-start rounded-md py-0.5 pr-1 text-left text-nb-muted transition-colors hover:text-nb-fg"
+          className="flex items-center gap-1.5 self-start rounded-md py-0.5 pe-1 text-start text-nb-muted transition-colors hover:text-nb-fg"
           onClick={() => setOpen(o => !o)}>
           {status}
           <ChevronIcon size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
@@ -114,7 +114,7 @@ function Row({ row }: { row: ToolRow }) {
       <button
         type="button"
         aria-expanded={open}
-        className="flex items-start gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-nb-surface"
+        className="flex items-start gap-1.5 rounded-md px-1 py-0.5 text-start hover:bg-nb-surface"
         onClick={() => setOpen(o => !o)}>
         <span aria-hidden className={`w-3 shrink-0 text-center font-semibold ${TONES[row.status]}`}>
           {ICONS[row.status]}
@@ -122,7 +122,7 @@ function Row({ row }: { row: ToolRow }) {
         <span className="min-w-0 flex-1 break-words">
           {line.label}
           {[...(status ? [t(status)] : []), ...line.tags].map(tag => (
-            <span key={tag} className="ml-1 rounded-full bg-nb-surface px-1.5 text-[10px] text-nb-muted">
+            <span key={tag} className="ms-1 rounded-full bg-nb-surface px-1.5 text-[10px] text-nb-muted">
               {tag}
             </span>
           ))}
@@ -132,16 +132,16 @@ function Row({ row }: { row: ToolRow }) {
         <img
           src={row.thumbnail}
           alt={t('act.thumbnail')}
-          className="ml-5 mt-0.5 h-16 w-auto self-start rounded-md border border-nb-border"
+          className="ms-5 mt-0.5 h-16 w-auto self-start rounded-md border border-nb-border"
         />
       ) : null}
       {line.details.map(d => (
-        <span key={d} className="ml-5 text-[11px] text-nb-muted">
+        <span key={d} className="ms-5 text-[11px] text-nb-muted">
           {d}
         </span>
       ))}
       {open ? (
-        <div className="ml-5 flex flex-col gap-1 py-1">
+        <div className="ms-5 flex flex-col gap-1 py-1">
           {row.args !== undefined ? <Detail title={t('act.arguments')} value={maskArgs(row.args)} /> : null}
           {result?.receipt ? <Detail title={t('act.result')} value={result.receipt} /> : null}
           {result?.error?.hint ? <Detail title={t('act.hint')} value={result.error.hint} /> : null}

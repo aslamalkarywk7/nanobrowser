@@ -70,7 +70,7 @@ export function TabPicker({
           role="option"
           aria-selected={false}
           aria-label={`${plain(tab.title)} ${plain(new URL(tab.url!).host)}`}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-nb-surface"
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-nb-surface"
           onClick={() => onPick({ tabId: tab.id!, title: tab.title ?? '' })}>
           <span className="truncate">{plain(tab.title)}</span>
           <span className="truncate text-nb-muted">{plain(new URL(tab.url!).host)}</span>
