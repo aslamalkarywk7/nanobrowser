@@ -30,6 +30,8 @@
   "models.removeModel": "移除 {name}",
   "models.models": "模型",
   "models.keysNote": "你的 API 金鑰只儲存在此瀏覽器中，只會傳送給對應的供應商，絕不會傳送給 Nanobrowser 或其他任何人。",
+  "models.free": "免費",
+  "models.freeHint": "標記為免費的供應商無需付費即可提供額度：從其主控台取得免費 API 金鑰或使用免費方案，無需信用卡。",
   "models.providerName": "名稱",
   "models.apiKey": "API 金鑰",
   "models.apiKeyOptional": "API 金鑰（伺服器需要時填寫）",

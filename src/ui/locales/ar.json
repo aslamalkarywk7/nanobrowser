@@ -30,6 +30,8 @@
   "models.removeModel": "إزالة {name}",
   "models.models": "النماذج",
   "models.keysNote": "تبقى مفاتيح API الخاصة بك في هذا المتصفح. لا تذهب إلا إلى مزودها، أبدًا إلى Nanobrowser أو أي جهة أخرى.",
+  "models.free": "مجاني",
+  "models.freeHint": "المزودون الموسومون بـ«مجاني» يمنحون رموزًا بدون دفع: مفتاح API مجاني من لوحتهم، أو باقة مجانية، بدون بطاقة ائتمان.",
   "models.providerName": "الاسم",
   "models.apiKey": "مفتاح API",
   "models.apiKeyOptional": "مفتاح API (إذا احتاجه الخادم)",

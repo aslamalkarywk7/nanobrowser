@@ -44,7 +44,12 @@ interface KindInfo {
 export const KINDS: KindInfo[] = [
   { kind: 'anthropic', label: 'Anthropic', needsKey: true, keyUrl: 'https://platform.claude.com/settings/keys' },
   { kind: 'openai', label: 'OpenAI', needsKey: true, keyUrl: 'https://platform.openai.com/api-keys' },
-  { kind: 'gemini', label: 'Google Gemini', needsKey: true, keyUrl: 'https://aistudio.google.com/apikey' },
+  {
+    kind: 'gemini',
+    label: 'Google Gemini',
+    needsKey: true,
+    keyUrl: 'https://aistudio.google.com/apikey',
+  },
   { kind: 'openrouter', label: 'OpenRouter', needsKey: true },
   { kind: 'bedrock', label: 'AWS Bedrock', needsKey: true, baseUrl: 'us-east-1' },
   { kind: 'ollama', label: 'Ollama', needsKey: false, baseUrl: 'http://localhost:11434' },
@@ -57,26 +62,127 @@ const EMPTY_KEYS: Record<string, string> = {};
 
 /**
  * Presets: cloud endpoints that speak chat completions, added as OpenAI-compatible providers but listed and named as
- * providers of their own.
+ * providers of their own. The free ones (marked with a heart note in the menu) give tokens without payment — a free
+ * API key from their console, or a free tier — and need no credit card.
  */
-const PRESETS: Array<{ id: string; label: string; baseUrl: string; keyUrl: string }> = [
+const PRESETS: Array<{ id: string; label: string; baseUrl: string; keyUrl: string; models: string[]; free?: string }> = [
   {
     id: 'xai',
     label: 'xAI Grok',
     baseUrl: 'https://api.x.ai/v1',
     keyUrl: 'https://console.x.ai/team/default/api-keys',
+    models: ['grok-4.7', 'grok-4.3'],
   },
   {
     id: 'deepseek',
     label: 'DeepSeek',
     baseUrl: 'https://api.deepseek.com/v1',
     keyUrl: 'https://platform.deepseek.com/api_keys',
+    models: ['deepseek-chat', 'deepseek-reasoner'],
   },
   {
     id: 'mistral',
     label: 'Mistral',
     baseUrl: 'https://api.mistral.ai/v1',
     keyUrl: 'https://admin.mistral.ai/organization/api-keys',
+    models: ['mistral-large-latest', 'mistral-medium-latest', 'codestral-latest'],
+    free: 'free',
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    keyUrl: 'https://console.groq.com/keys',
+    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b'],
+    free: 'free',
+  },
+  {
+    id: 'cerebras',
+    label: 'Cerebras',
+    baseUrl: 'https://api.cerebras.ai/v1',
+    keyUrl: 'https://cloud.cerebras.ai/platform/api-keys',
+    models: ['llama3.1-8b', 'llama-3.3-70b', 'qwen-3-32b'],
+    free: 'free',
+  },
+  {
+    id: 'together',
+    label: 'Together AI',
+    baseUrl: 'https://api.together.xyz/v1',
+    keyUrl: 'https://api.together.ai/settings/api-keys',
+    models: ['meta-llama/Llama-3.3-70B-Instruct-Turbo', 'mistralai/Mistral-7B-Instruct-v0.3'],
+    free: 'free',
+  },
+  {
+    id: 'fireworks',
+    label: 'Fireworks AI',
+    baseUrl: 'https://api.fireworks.ai/inference/v1',
+    keyUrl: 'https://fireworks.ai/account/api-keys',
+    models: ['accounts/fireworks/models/llama-v3p3-70b-instruct', 'accounts/fireworks/models/qwen3-32b'],
+    free: 'free',
+  },
+  {
+    id: 'sambanova',
+    label: 'SambaNova',
+    baseUrl: 'https://api.sambanova.ai/v1',
+    keyUrl: 'https://cloud.sambanova.ai/apis',
+    models: ['Meta-Llama-3.3-70B-Instruct', 'Meta-Llama-3.1-8B-Instruct'],
+    free: 'free',
+  },
+  {
+    id: 'cohere',
+    label: 'Cohere',
+    baseUrl: 'https://api.cohere.com/compatibility/v1',
+    keyUrl: 'https://dashboard.cohere.com/api-keys',
+    models: ['command-a-03-2025', 'command-r-08-2024'],
+    free: 'free',
+  },
+  {
+    id: 'huggingface',
+    label: 'Hugging Face',
+    baseUrl: 'https://router.huggingface.co/v1',
+    keyUrl: 'https://huggingface.co/settings/tokens',
+    models: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct'],
+    free: 'free',
+  },
+  {
+    id: 'siliconflow',
+    label: 'SiliconFlow',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    keyUrl: 'https://cloud.siliconflow.cn/account/ak',
+    models: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct', 'THUDM/glm-4-9b-chat'],
+    free: 'free',
+  },
+  {
+    id: 'chutes',
+    label: 'Chutes',
+    baseUrl: 'https://llm.chutes.ai/v1',
+    keyUrl: 'https://chutes.ai/settings/api-keys',
+    models: ['deepseek-ai/DeepSeek-V3.2', 'moonshotai/Kimi-K2-Instruct'],
+    free: 'free',
+  },
+  {
+    id: 'deepinfra',
+    label: 'DeepInfra',
+    baseUrl: 'https://api.deepinfra.com/v1/openai',
+    keyUrl: 'https://deepinfra.com/token',
+    models: ['meta-llama/Meta-Llama-3.1-70B-Instruct', 'mistralai/Mistral-7B-Instruct-v0.3'],
+    free: 'free',
+  },
+  {
+    id: 'hyperbolic',
+    label: 'Hyperbolic',
+    baseUrl: 'https://api.hyperbolic.xyz/v1',
+    keyUrl: 'https://app.hyperbolic.xyz/settings/api-keys',
+    models: ['meta-llama/Meta-Llama-3.1-70B-Instruct', 'deepseek-ai/DeepSeek-V3'],
+    free: 'free',
+  },
+  {
+    id: 'qwencloud',
+    label: 'Qwen Cloud',
+    baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+    keyUrl: 'https://bailian.console.aliyun.com/?apiKey=1',
+    models: ['qwen-plus', 'qwen-max', 'qwen-turbo'],
+    free: 'free',
   },
 ];
 
@@ -86,9 +192,9 @@ const PRESETS: Array<{ id: string; label: string; baseUrl: string; keyUrl: strin
  * endpoint.
  */
 const VENDORS: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'bedrock'];
-const CHOICES: Array<{ value: string; label: string }> = [
+const CHOICES: Array<{ value: string; label: string; free?: string }> = [
   ...VENDORS.map(kind => ({ value: kind, label: kindInfo(kind).label })),
-  ...PRESETS.map(p => ({ value: p.id, label: p.label })),
+  ...PRESETS.map(p => ({ value: p.id, label: p.label, ...(p.free ? { free: p.free } : {}) })),
   ...KINDS.filter(k => !VENDORS.includes(k.kind)).map(k => ({ value: k.kind, label: k.label })),
 ];
 
@@ -135,7 +241,7 @@ export function ProvidersSection() {
       kind,
       name: preset?.label ?? info.label,
       baseUrl: preset?.baseUrl ?? info.baseUrl,
-      models: [],
+      models: preset ? preset.models.map(name => ({ name })) : [],
     };
     await providersStorage.set(list => [...list, provider]);
   };
@@ -199,6 +305,7 @@ export function ProvidersSection() {
       <VoiceCard />
       <SettingsCard title={t('settings.nav.providers')} className="flex flex-col gap-4">
         <Notice tone="ok">{t('models.keysNote')}</Notice>
+        <p className="text-sm text-nb-muted">{t('models.freeHint')}</p>
         {providers.length ? (
           <ul className="divide-y divide-nb-border border-y border-nb-border">
             {providers.map(p => (
@@ -302,7 +409,7 @@ function ChoiceMenu({
   onChoose,
 }: {
   label: string;
-  choices: Array<{ value: string; label: string }>;
+  choices: Array<{ value: string; label: string; free?: string }>;
   value: string;
   onChoose: (value: string) => void;
 }) {
@@ -349,6 +456,11 @@ function ChoiceMenu({
         className="flex items-center gap-2 rounded-lg border border-nb-border bg-nb-bg py-1.5 pl-2.5 pr-2 text-sm focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
         onClick={() => setOpen(o => !o)}>
         {current.label}
+        {current.free ? (
+          <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            {t('models.free')}
+          </span>
+        ) : null}
         <ChevronIcon size={14} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} />
       </button>
       {open ? (
@@ -370,7 +482,7 @@ function ChoiceMenu({
               items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
             }
           }}
-          className={`absolute left-0 z-10 flex w-56 flex-col rounded-xl border border-nb-border bg-nb-bg p-1 text-sm shadow-pop ${above ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
+          className={`absolute left-0 z-10 flex max-h-80 w-64 flex-col overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-sm shadow-pop ${above ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
           {choices.map(c => (
             <button
               key={c.value}
@@ -384,6 +496,11 @@ function ChoiceMenu({
                 onChoose(c.value);
               }}>
               <span className="flex-1">{c.label}</span>
+              {c.free ? (
+                <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  {t('models.free')}
+                </span>
+              ) : null}
               <CheckIcon size={16} className={c.value === value ? 'text-nb-accent' : 'invisible'} />
             </button>
           ))}
