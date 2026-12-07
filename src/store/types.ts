@@ -7,6 +7,9 @@ export type PermissionMode = 'ask' | 'auto';
 /** Custom instructions: at most this many characters reach the system prompt. */
 export const CUSTOM_INSTRUCTIONS_MAX = 1500;
 
+/** Long-term memory: at most this many characters are stored, and sent to the model. */
+export const MEMORY_MAX_SENT = 4000;
+
 export interface ModelRef {
   providerId: string;
   model: string;

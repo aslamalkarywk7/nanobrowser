@@ -5,6 +5,7 @@ import type { LoopEnd } from '@src/agent/loop';
 import type { HostPort } from '@src/agent/ports';
 import type { Session, UserStepDetails } from '@src/browser-control';
 import { agentSystemPrompt } from '@src/agent/prompt';
+import { rememberFromRun } from '@src/agent/memory';
 import { toolsForRun } from '@src/agent/tools';
 import { toDisplay } from '@src/agent/display';
 import {
@@ -26,7 +27,15 @@ import {
   titleFrom,
   updateConversation,
 } from '@src/store/conversations';
-import { DEFAULT_SETTINGS, getLive, removeLive, setLive, settingsStorage } from '@src/store/settings';
+import {
+  DEFAULT_SETTINGS,
+  fallbackChain,
+  getLive,
+  providersStorage,
+  removeLive,
+  setLive,
+  settingsStorage,
+} from '@src/store/settings';
 import { NOTE_LABEL, RunWriter } from '@src/agent/records';
 import { planRestore, RESTART_NOTE, takenOver } from '@src/agent/restore';
 import { runCompaction } from '@src/agent/compaction';
@@ -881,6 +890,7 @@ export class RunManager {
       conversationId,
       undefined,
       command.model ? { model: command.model, reasoning: command.reasoning } : undefined,
+      command.deepResearch === true,
     );
   }
 
@@ -1135,6 +1145,7 @@ export class RunManager {
         responseLanguage: settings.responseLanguage,
         tools: tools.map(t => t.name),
         customInstructions: settings.customInstructions,
+        longTermMemory: settings.longTermMemory,
       });
       const unverified = new Set(((await getRun(conversationId))?.debt ?? []).map(d => d.toolCallId));
       const result = await runCompaction({
@@ -1258,12 +1269,13 @@ export class RunManager {
    * Starts a run. Its model and effort are the pair given (the message's), or the live pair read now, before anything
    * awaits, so a choice made while the run starts applies to the next run.
    */
-  #launch(conversationId: string, restore?: RunRecord, pair?: LivePair): void {
+  #launch(conversationId: string, restore?: RunRecord, pair?: LivePair, deepResearch = false): void {
     const starting = pair ? Promise.resolve(pair) : livePair(conversationId);
     starting.catch(() => undefined);
     const controller = new AbortController();
     const runId = newId();
     let loopRef: AgentLoop | undefined;
+    let lastModel: Awaited<ReturnType<typeof resolveModel>> | undefined;
     const done = (async () => {
       const conversation = (await getConversation(conversationId))!;
       const now = new Date().toISOString();
@@ -1288,8 +1300,9 @@ export class RunManager {
       await this.#setStatus(record, 'running');
       let end: LoopEnd | undefined;
       try {
-        const model = await resolveModel(await starting);
         const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
+        let model = await resolveModel(await starting);
+        lastModel = model;
         record.model = await runModel(model.ref);
         if (record.model) {
           // Written now, so a run the restart cuts still counts its model's outcome.
@@ -1299,38 +1312,86 @@ export class RunManager {
         this.#modes.set(conversationId, conversation.mode);
         const session = await this.#openSession(conversationId);
         record.tabs = session.tabIds();
-        const tools = toolsForRun({ vision: model.profile.vision });
-        const loop = new AgentLoop({
-          conversationId,
-          runId,
-          startedAt: record.startedAt,
-          model,
-          system: agentSystemPrompt({
-            responseLanguage: settings.responseLanguage,
-            tools: tools.map(t => t.name),
-            customInstructions: settings.customInstructions,
-          }),
-          tools,
-          mode: () => this.#modes.get(conversationId) ?? conversation.mode,
-          layer: layerPort(session, this.border),
-          host: this.#host(conversationId, session),
-          signal: controller.signal,
-          emit: event => this.emit(conversationId, event),
-          turnCap: settings.turnCap,
-          thumbnail,
-          agentTool: (call, signal) => this.#agentTool(conversationId, call, signal),
-          restore: restore ? { debt: restore.debt as DebtEntry[], guards: restore.guards } : undefined,
-          takeSteering: () => {
-            const queue = this.#queues.get(conversationId)?.splice(0) ?? [];
-            if (queue.length) this.#emitQueue(conversationId);
-            return queue.map(q => q.text);
-          },
-        });
+        const makeLoop = (
+          m: typeof model,
+          debt: NonNullable<typeof restore>['debt'],
+          guards: NonNullable<typeof restore>['guards'],
+        ) => {
+          const tools = toolsForRun({ vision: m.profile.vision });
+          return new AgentLoop({
+            conversationId,
+            runId,
+            startedAt: record.startedAt,
+            model: m,
+            system: agentSystemPrompt({
+              responseLanguage: settings.responseLanguage,
+              tools: tools.map(t => t.name),
+              customInstructions: settings.customInstructions,
+              deepResearch,
+              longTermMemory: settings.longTermMemory,
+            }),
+            tools,
+            mode: () => this.#modes.get(conversationId) ?? conversation.mode,
+            layer: layerPort(session, this.border),
+            host: this.#host(conversationId, session),
+            signal: controller.signal,
+            emit: event => this.emit(conversationId, event),
+            turnCap: settings.turnCap,
+            thumbnail,
+            agentTool: (call, signal) => this.#agentTool(conversationId, call, signal),
+            restore: { debt: debt as DebtEntry[], guards },
+            takeSteering: () => {
+              const queue = this.#queues.get(conversationId)?.splice(0) ?? [];
+              if (queue.length) this.#emitQueue(conversationId);
+              return queue.map(q => q.text);
+            },
+          });
+        };
+        let loop = makeLoop(model, restore?.debt ?? [], restore?.guards ?? EMPTY_GUARDS);
         const active = this.#runs.get(conversationId);
         if (active?.runId === runId) active.loop = loop;
         loopRef = loop;
         loop.hasSteering = () => (this.#queues.get(conversationId)?.length ?? 0) > 0;
         end = await loop.run();
+        // Fallback chain: a provider failure or a cut reply continues the run on the next configured model, once per
+        // failure, with this loop's debt and guards carried over. The user is told, in a note and a notice.
+        const retriable = (e: LoopEnd) =>
+          e.status === 'failed' && (e.cause === 'provider' || e.cause === 'cut') && !controller.signal.aborted;
+        if (retriable(end)) {
+          const providers = await providersStorage.get();
+          const chain = fallbackChain(providers, model.ref, settings.fallbackModels ?? []);
+          let debt = loop.debt;
+          let guards = loop.guards.state;
+          for (const ref of chain) {
+            if (controller.signal.aborted) break;
+            let next: typeof model;
+            try {
+              next = await resolveModel({ model: ref, reasoning: model.reasoning });
+            } catch {
+              continue;
+            }
+            await new RunWriter(conversationId, runId).appNote(
+              `The model ${model.ref.model} could not continue (${end.reason ?? 'provider error'}). Continuing with ${ref.model}.`,
+            );
+            await this.#notice(conversationId, `Switched to ${ref.model} and continuing.`, 'info');
+            record.usage = addUsage(record.usage, end.usage);
+            record.turns += end.turns;
+            model = next;
+            loop = makeLoop(model, debt, guards);
+            if (active?.runId === runId) active.loop = loop;
+            loopRef = loop;
+            loop.hasSteering = () => (this.#queues.get(conversationId)?.length ?? 0) > 0;
+            end = await loop.run();
+            record.debt = loop.debt;
+            record.guards = loop.guards.state;
+            debt = loop.debt;
+            guards = loop.guards.state;
+            if (!retriable(end)) break;
+          }
+          if (!chain.length) {
+            // Nothing to fall back to: the failure stands as it was.
+          }
+        }
         record.turns += end.turns;
         record.usage = addUsage(record.usage, end.usage);
         record.outcome = end.outcome;
@@ -1355,6 +1416,8 @@ export class RunManager {
         // A run that finished well counts towards the card that asks for a store rating.
         if (endOf(record.status, record.outcome) === 'success') {
           void ratingStorage.set(u => afterFinishedRun(u, new Date(), conversationId)).catch(() => undefined);
+          // Long-term memory: remember durable facts from this conversation for the next ones. Background only.
+          if (lastModel) void rememberFromRun(conversationId, lastModel, controller.signal).catch(() => undefined);
         }
         this.#runs.delete(conversationId);
         this.#records.delete(conversationId);

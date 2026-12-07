@@ -206,6 +206,15 @@ export const PinIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Deep research: a magnifier over layered pages. */
+export const ResearchIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9M4 20V7a2 2 0 0 1 2-2" />
+    <circle cx="11" cy="11" r="3.5" />
+    <path d="m13.8 13.8 2.7 2.7" />
+  </Svg>
+);
+
 /** Edge's pin in the Extensions menu: the same pushpin, slanted with its head to the top right. */
 export const SlantedPinIcon = (p: IconProps) => (
   <Svg {...p}>

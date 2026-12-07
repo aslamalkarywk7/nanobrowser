@@ -17,8 +17,8 @@ const names = (query: string, list: SavedShortcut[]) =>
 describe('the / launcher', () => {
   const list = [shortcut('alpha'), shortcut('news-digest', true), shortcut('compare', false, 'Compare prices')];
 
-  it('lists pinned shortcuts, the others, then /new and /compact', () => {
-    expect(names('', list)).toEqual(['news-digest', 'alpha', 'compare', '/new', '/compact']);
+  it('lists pinned shortcuts, the others, then /new, /compact and /research', () => {
+    expect(names('', list)).toEqual(['news-digest', 'alpha', 'compare', '/new', '/compact', '/research']);
   });
 
   it('filters by name and description, and commands by prefix', () => {

@@ -8,7 +8,7 @@ import type { ReasoningEffort, ReasoningSupport } from '../llm/catalogue';
 import { createStorage } from './storage';
 import type { LivePair, ModelRef, PermissionMode } from './types';
 
-export type UiLanguage = 'auto' | 'en' | 'zh_CN' | 'zh_TW';
+export type UiLanguage = 'auto' | 'en' | 'zh_CN' | 'zh_TW' | 'ar';
 export type Theme = 'system' | 'light' | 'dark';
 
 export interface Settings {
@@ -38,13 +38,17 @@ export interface Settings {
   analyticsStats: boolean;
   /** A glowing border on the pages a working run acts on. */
   pageBorder: boolean;
+  /** Fallback chain: other configured models a run continues on when its model fails (provider error, cut reply). */
+  fallbackModels: ModelRef[];
+  /** Long-term memory: facts about the user extracted from finished conversations; shown, editable in Settings. */
+  longTermMemory: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultMode: 'ask',
   defaultModel: null,
-  reasoning: 'medium',
-  turnCap: 100,
+  reasoning: 'high',
+  turnCap: 200,
   customInstructions: '',
   theme: 'system',
   uiLanguage: 'auto',
@@ -57,6 +61,8 @@ export const DEFAULT_SETTINGS: Settings = {
   analyticsPing: true,
   analyticsStats: true,
   pageBorder: true,
+  fallbackModels: [],
+  longTermMemory: '',
 };
 
 /** Stored settings over the defaults, so a field added later has its default. */
@@ -197,6 +203,27 @@ export function findModel(
   const provider = providers.find(p => p.id === ref.providerId);
   const model = provider?.models.find(m => m.name === ref.model);
   return provider && model ? { provider, model } : null;
+}
+
+/** Whether two refs name the same model. */
+export function sameRef(a: ModelRef | null | undefined, b: ModelRef | null | undefined): boolean {
+  return !!a && !!b && a.providerId === b.providerId && a.model === b.model;
+}
+
+/**
+ * The fallback chain for a run: the configured fallbacks in order, then every other configured model that passed the
+ * tool test — the failed model's own entry excluded, and no duplicates. Empty when nothing else is configured.
+ */
+export function fallbackChain(providers: ProviderConfig[], failed: ModelRef, configured: readonly ModelRef[]): ModelRef[] {
+  const chain: ModelRef[] = [];
+  const push = (ref: ModelRef | null | undefined) => {
+    if (!ref || sameRef(ref, failed) || chain.some(r => sameRef(r, ref))) return;
+    const found = findModel(providers, ref);
+    if (found && !found.model.noToolCalling) chain.push({ providerId: found.provider.id, model: found.model.name });
+  };
+  for (const ref of configured) push(ref);
+  for (const p of providers) for (const m of p.models) if (!m.noToolCalling) push({ providerId: p.id, model: m.name });
+  return chain;
 }
 
 /**

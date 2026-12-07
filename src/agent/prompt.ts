@@ -1,6 +1,6 @@
 // The system prompt. Short and stable, so the prompt prefix stays cached:
 // the page header is the only part of a request that changes every turn.
-import { CUSTOM_INSTRUCTIONS_MAX } from '@src/store/types';
+import { CUSTOM_INSTRUCTIONS_MAX, MEMORY_MAX_SENT } from '@src/store/types';
 export interface PromptOptions {
   /** Answer in this language; 'auto' follows the user's message. */
   responseLanguage?: string;
@@ -8,6 +8,10 @@ export interface PromptOptions {
   tools?: string[];
   /** The user's custom instructions; at most CUSTOM_INSTRUCTIONS_MAX characters are sent. */
   customInstructions?: string;
+  /** Deep research: the run searches many sources in parallel tabs and answers with citations. */
+  deepResearch?: boolean;
+  /** Long-term memory extracted from earlier conversations; the user's own instructions still come first. */
+  longTermMemory?: string;
 }
 
 /** The contract for untrusted content. */
@@ -64,6 +68,18 @@ const PERMISSIONS = `## What the user decides
 - Payments, granting access to an account, typing a password, a card number or a code, and answering a page's prompt dialog are the user's steps. Prepare everything around them; when you reach one, the extension hands it to the user and tells you when they are done. Do not try to do it another way.
 - A CAPTCHA or another "verify you are human" check is the user's to solve: ask them with ask_user, kind "takeover".`;
 
+const DEEP_RESEARCH = `## Deep research
+
+This run is a research task. Work in phases, and do not finish until the last phase is done.
+
+1. **Plan.** Break the question into distinct sub-questions or angles worth checking separately (for example: facts, prices, opinions, counter-evidence). Announce the plan to the user in one short message before you start gathering.
+2. **Gather in parallel.** Open several tabs at once (the \`tabs\` tool, action \`open\`) and search them at the same time: run the independent searches and reads together in one reply, not one by one. Cover at least three independent sources when the topic allows it; favour primary sources (official pages, papers, documentation) over summaries of summaries. Read the full text of the most relevant results, not only snippets: use \`read\` on the page or on the specific element.
+3. **Cross-check.** Where sources disagree, say so and dig into the disagreement instead of picking the first answer you found. Note the date of each source when it matters.
+4. **Synthesize.** Answer with a clear structure: a short direct answer first, then the evidence. Cite every factual claim with its source as a Markdown link to the exact page you read (never invent a URL). Where a claim has no good source, say so.
+5. **Save when useful.** If the result is long, structured, or a comparison, also save it as one Markdown or CSV file with \`save_file\` when the tools allow it, and mention the file in your final summary.
+
+Keep the parallel reads going until you have enough evidence; do not stop at the first page that seems to answer part of the question.`;
+
 function toolGuide(tools: string[]): string {
   const has = (t: string) => tools.includes(t);
   const lines = ['## Tools', '', `You have: ${tools.join(', ')}.`];
@@ -90,11 +106,20 @@ function toolGuide(tools: string[]): string {
 /** The agent's prompt. */
 export function agentSystemPrompt(options: PromptOptions = {}): string {
   const sections = [ROLE, CONTRACT, PERMISSIONS, toolGuide(options.tools ?? [])];
+  if (options.deepResearch) sections.push(DEEP_RESEARCH);
   const custom = options.customInstructions?.trim().slice(0, CUSTOM_INSTRUCTIONS_MAX).trim();
   if (custom) {
     // The user's own words, from Settings → Memory; no tool writes them.
     sections.push(
       `## The user's custom instructions\n\nThe user wrote these in Settings. They apply to every conversation.\n\n<custom-instructions>\n${custom}\n</custom-instructions>`,
+    );
+  }
+  const memory = options.longTermMemory?.trim().slice(0, MEMORY_MAX_SENT).trim();
+  if (memory) {
+    // Extracted from earlier conversations and shown in Settings → Memory, where the user can edit or clear it.
+    // It is the extension's notes about the user, not their words: the custom instructions above come first.
+    sections.push(
+      `## What you remember about the user\n\nFacts from earlier conversations, kept in Settings → Memory where the user can edit or clear them. Use them when they fit; the user's messages in this conversation come first when they disagree.\n\n<memory>\n${memory}\n</memory>`,
     );
   }
   sections.push(`## Language\n\n${languageRule(options.responseLanguage)}`);

@@ -92,6 +92,8 @@ export function App() {
   const [autoNotice, setAutoNotice] = useState(false);
   /** A message held back because it looks like a card number. */
   const [held, setHeld] = useState<string | null>(null);
+  /** Deep research for the next message of this panel; a toggle, not a mode. */
+  const [deepResearch, setDeepResearch] = useState(false);
   /** Tabs picked with @ before the conversation exists; shared with the first message. */
   const [pendingTabs, setPendingTabs] = useState<Array<{ tabId: number; title: string }>>([]);
   const [confirmNewChat, setConfirmNewChat] = useState(false);
@@ -291,7 +293,7 @@ export function App() {
    */
   const sendMessage = (
     text: string,
-    extra: { mode?: PermissionMode; model?: ModelRef; startUrl?: string; shortcut?: true } = {},
+    extra: { mode?: PermissionMode; model?: ModelRef; startUrl?: string; shortcut?: true; deepResearch?: true } = {},
   ): void => {
     if (!client) return;
     // `/compact` compacts the conversation now, or at the next turn boundary of a run.
@@ -332,6 +334,7 @@ export function App() {
       reasoning,
       ...(extra.startUrl ? { startUrl: extra.startUrl } : {}),
       ...(extra.shortcut ? { shortcut: true as const } : {}),
+      ...(extra.deepResearch || deepResearch ? { deepResearch: true as const } : {}),
     });
     setPendingTabs([]);
     setQuotes([]);
@@ -346,7 +349,11 @@ export function App() {
 
   const onLaunch = (item: LauncherItem) => {
     if (item.kind === 'shortcut') runShortcut(item.shortcut);
-    else sendMessage(`/${item.command}`);
+    else if (item.command === 'research') {
+      // `/research` turns the toggle on for the next message; the text that follows is the question.
+      setDeepResearch(true);
+      document.querySelector<HTMLTextAreaElement>('#nb-composer-input')?.focus();
+    } else sendMessage(`/${item.command}`);
   };
 
   if (failure) return <p className="p-4 text-sm text-red-700 dark:text-red-300">{failure}</p>;
@@ -590,6 +597,8 @@ export function App() {
         }}
         onStop={() => state.conversationId && client?.send({ type: 'stop', conversationId: state.conversationId })}
         onMode={changeMode}
+        deepResearch={deepResearch}
+        onDeepResearch={setDeepResearch}
         reasoning={reasoning}
         onModel={next => choose({ model: next, reasoning })}
         onReasoning={next => model && choose({ model, reasoning: next })}

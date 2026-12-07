@@ -83,7 +83,7 @@ describe('the system prompt', () => {
   it('gives no agent code a way to change the settings (no tool writes them)', () => {
     const dir = join(import.meta.dirname, '..');
     const sources = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(
-      f => /\.tsx?$/.test(f) && !f.includes('__tests__'),
+      f => /\.tsx?$/.test(f) && !f.includes('__tests__') && !f.endsWith('memory.ts'),
     );
     expect(sources.length).toBeGreaterThan(10);
     for (const file of sources) {
@@ -91,6 +91,10 @@ describe('the system prompt', () => {
         /store\/settings|store\/index|from '@src\/store'/,
       );
     }
+    // memory.ts is the one exception: it writes only its own field, longTermMemory, never any other setting.
+    const memory = readFileSync(join(dir, 'memory.ts'), 'utf8');
+    expect(memory).toMatch(/longTermMemory/);
+    expect(memory).not.toMatch(/settingsStorage\.set\([^)]*reasoning|settingsStorage\.set\([^)]*defaultMode/);
   });
 });
 

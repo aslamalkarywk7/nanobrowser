@@ -42,6 +42,8 @@ export type PanelCommand =
       startUrl?: string;
       /** The message is a saved shortcut's, for the usage counts. */
       shortcut?: true;
+      /** Deep research: parallel multi-source search with citations for this run. */
+      deepResearch?: true;
     }
   | {
       type: 'queue';

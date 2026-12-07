@@ -6,6 +6,7 @@ export const LANGUAGE_NAMES: Record<Exclude<UiLanguage, 'auto'>, string> = {
   en: 'English',
   zh_CN: '简体中文',
   zh_TW: '繁體中文',
+  ar: 'العربية',
 };
 
 /**
@@ -14,6 +15,7 @@ export const LANGUAGE_NAMES: Record<Exclude<UiLanguage, 'auto'>, string> = {
  */
 export const RESPONSE_LANGUAGES: Array<{ value: string; name: string }> = [
   { value: 'English', name: 'English' },
+  { value: 'Arabic', name: 'العربية' },
   { value: 'Simplified Chinese', name: '简体中文' },
   { value: 'Traditional Chinese', name: '繁體中文' },
   { value: 'Japanese', name: '日本語' },

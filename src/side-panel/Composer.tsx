@@ -15,7 +15,7 @@ import { ModeMenu } from '@src/ui/mode-menu';
 import { ModelMenu } from './ModelMenu';
 import type { ModelChoice } from './ModelMenu';
 import type { ReasoningEffort } from '@src/llm/catalogue';
-import { CloseIcon, FileIcon, MicIcon, PlusIcon, SendIcon, SpinnerIcon, StarIcon, StopIcon } from '@src/ui/icons';
+import { CloseIcon, FileIcon, MicIcon, PlusIcon, ResearchIcon, SendIcon, SpinnerIcon, StarIcon, StopIcon } from '@src/ui/icons';
 
 type VoicePhase = 'idle' | 'starting' | 'recording' | 'transcribing';
 
@@ -68,9 +68,9 @@ export function AttachmentChips({ files, onRemove }: { files: PendingFile[]; onR
 }
 
 export type LauncherItem =
-  { kind: 'shortcut'; shortcut: SavedShortcut } | { kind: 'command'; command: 'new' | 'compact' };
+  { kind: 'shortcut'; shortcut: SavedShortcut } | { kind: 'command'; command: 'new' | 'compact' | 'research' };
 
-/** What `/query` offers: pinned shortcuts, the others, then `/new` and `/compact`. */
+/** What `/query` offers: pinned shortcuts, the others, then `/new`, `/compact` and `/research`. */
 export function launcherItems(query: string, shortcuts: SavedShortcut[]): LauncherItem[] {
   const q = query.toLowerCase();
   const match = (name: string, description = '') => name.includes(q) || description.toLowerCase().includes(q);
@@ -78,7 +78,7 @@ export function launcherItems(query: string, shortcuts: SavedShortcut[]): Launch
     ...shortcuts.filter(s => s.pinned && match(s.name, s.description)),
     ...shortcuts.filter(s => !s.pinned && match(s.name, s.description)),
   ];
-  const commands = (['new', 'compact'] as const).filter(c => c.startsWith(q));
+  const commands = (['new', 'compact', 'research'] as const).filter(c => c.startsWith(q));
   return [
     ...found.map((shortcut): LauncherItem => ({ kind: 'shortcut', shortcut })),
     ...commands.map((command): LauncherItem => ({ kind: 'command', command })),
@@ -123,7 +123,11 @@ function Launcher({
             <>
               <span className="font-mono font-medium text-nb-link">/{item.command}</span>
               <span className="truncate text-nb-muted">
-                {item.command === 'new' ? t('launcher.new') : t('launcher.compact')}
+                {item.command === 'new'
+                  ? t('launcher.new')
+                  : item.command === 'research'
+                    ? t('launcher.research')
+                    : t('launcher.compact')}
               </span>
             </>
           )}
@@ -180,6 +184,8 @@ export function Composer({
   shortcuts = [],
   onLaunch,
   noModel = false,
+  deepResearch = false,
+  onDeepResearch,
 }: {
   active: boolean;
   mode: PermissionMode;
@@ -223,6 +229,9 @@ export function Composer({
   onLaunch?: (item: LauncherItem) => void;
   /** No model is set up: nothing can be typed, attached or recorded until one is. */
   noModel?: boolean;
+  /** Deep research is on for this conversation's next run. */
+  deepResearch?: boolean;
+  onDeepResearch?: (on: boolean) => void;
 }) {
   const [text, setText] = useState('');
   const [selected, setSelected] = useState(0);
@@ -606,6 +615,20 @@ export function Composer({
             onModel={onModel}
             onReasoning={next => onReasoning?.(next)}
           />
+          {onDeepResearch ? (
+            <button
+              type="button"
+              aria-label={t('composer.research')}
+              aria-pressed={deepResearch}
+              title={t('composer.research')}
+              disabled={noModel}
+              className={`flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors disabled:opacity-40 disabled:hover:bg-transparent ${
+                deepResearch ? 'bg-nb-accent text-white hover:bg-nb-accent-strong' : 'text-nb-muted hover:bg-nb-surface hover:text-nb-fg'
+              }`}
+              onClick={() => onDeepResearch(!deepResearch)}>
+              <ResearchIcon size={16} />
+            </button>
+          ) : null}
           <span className="flex-1" />
           {transcribe !== undefined ? (
             <>

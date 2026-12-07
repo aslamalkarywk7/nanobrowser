@@ -65,8 +65,8 @@ afterEach(async () => {
 });
 
 describe('settings', () => {
-  it('gives Medium to stored settings without the field', () => {
-    expect(mergeSettings({ defaultMode: 'auto' }).reasoning).toBe('medium');
+  it('gives High to stored settings without the field', () => {
+    expect(mergeSettings({ defaultMode: 'auto' }).reasoning).toBe('high');
     expect(mergeSettings({ reasoning: 'high' }).reasoning).toBe('high');
   });
 
