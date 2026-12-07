@@ -184,6 +184,13 @@ const PRESETS: Array<{ id: string; label: string; baseUrl: string; keyUrl: strin
     models: ['qwen-plus', 'qwen-max', 'qwen-turbo'],
     free: 'free',
   },
+  {
+    id: 'tokenrouter',
+    label: 'TokenRouter',
+    baseUrl: 'https://api.tokenrouter.com/v1',
+    keyUrl: 'https://tokenrouter.com/',
+    models: [],
+  },
 ];
 
 /**
