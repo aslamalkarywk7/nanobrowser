@@ -18,10 +18,20 @@ export interface ModelTest {
 /**
  * What to show when listing a provider's models failed: the server-setup fix when a local server refused the extension,
  * a plain line when the provider refused the key (401), else the provider's own reason.
+ *
+ * `local` is a genuine local endpoint (Ollama/LM Studio, or an OpenAI-compatible card at a private/localhost
+ * address). The presets are all cloud endpoints, so a network failure there is NOT an origin refusal and must
+ * show the provider's own reason ("Could not reach host"), not the CORS how-to. Decided by `isCloudEndpoint`
+ * at the call site; this helper only maps the error.
  */
 export function listProblem(error: unknown, local: boolean): { message: string; originRefused: boolean } {
   const e = error as Error & { status?: number; originRefused?: boolean };
-  return { originRefused: !!e.originRefused && local, message: e.status === 401 ? t('models.keyRefused') : e.message };
+  // A cloud 401 is the key; a local 401 is the server's own reason (LM Studio sends one for a missing key).
+  const keyRefused = e.status === 401 && !local;
+  return {
+    originRefused: !!e.originRefused && local,
+    message: keyRefused ? t('models.keyRefused') : e.message,
+  };
 }
 
 /** Adding a model runs the whole test on a cloud endpoint, and reads only the API on a local one. */

@@ -3,7 +3,7 @@
 // src/llm from this page; settings are written through chrome.storage, with no worker command.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { listModels, MAX_CONTEXT_WINDOW, MIN_CONTEXT_WINDOW } from '@src/llm';
+import { isCloudEndpoint, listModels, MAX_CONTEXT_WINDOW, MIN_CONTEXT_WINDOW } from '@src/llm';
 import type { ConnectionResult, ModelList, ProviderKind } from '@src/llm';
 import type { ReasoningEffort } from '@src/llm/catalogue';
 import {
@@ -12,7 +12,6 @@ import {
   DEFAULT_SETTINGS,
   findModel,
   keysStorage,
-  LOCAL_KINDS,
   providersStorage,
   setContextWindow,
   settingsStorage,
@@ -537,7 +536,10 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 function ProviderItem({ provider }: { provider: ProviderConfig }) {
   const keys = useStorage(keysStorage, EMPTY_KEYS);
   const info = kindInfo(provider.kind);
-  const local = LOCAL_KINDS.has(provider.kind) || provider.kind === 'openai-compatible';
+  // A genuine local endpoint only: Ollama/LM Studio, or an OpenAI-compatible card at a private/local address.
+  // The free presets are cloud endpoints (isCloudEndpoint by their public base URL), so their failures show the
+  // provider's own reason instead of the local-server CORS how-to.
+  const local = !isCloudEndpoint(provider.kind, provider.baseUrl);
   const [newModel, setNewModel] = useState('');
   const [listed, setListed] = useState<ModelList>({ models: [], hidden: [] });
   const [showAll, setShowAll] = useState(false);
