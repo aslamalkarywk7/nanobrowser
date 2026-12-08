@@ -4,7 +4,7 @@ import { defineConfig } from 'wxt';
 import react from '@vitejs/plugin-react-swc';
 import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
-import { permissionLists } from './src/ui/manifest-permissions';
+import { permissionLists, TOKENROUTER_RULESET } from './src/ui/manifest-permissions';
 
 // The autorun build (fixtures/autorun.mjs) keeps the optional permissions required, unless it is asked to build with the
 // product's lists (WXT_PRODUCT_PERMISSIONS), to check the features without them.
@@ -27,6 +27,7 @@ export default defineConfig({
     minimum_chrome_version: '125',
     host_permissions: ['<all_urls>'],
     ...permissionLists(productPermissions ? 'product' : 'autorun'),
+    ...TOKENROUTER_RULESET,
     action: { default_icon: 'icon-32.png', default_title: '__MSG_actionTitle__' },
     icons: { 128: 'icon-128.png' },
     commands: {

@@ -27,6 +27,11 @@ describe('errors', () => {
     expect(errorText(call(aws, other))).toBe(`${aws} ${other}`);
     // A body that is not JSON is added as before.
     expect(errorText(call('Bad Gateway', '<html>upstream</html>'))).toBe('Bad Gateway <html>upstream</html>');
+    // TokenRouter's 401 body: the SDK's message is blank, so the body is the news.
+    const tr = JSON.stringify({ error: { code: '', message: 'Unauthorized. (request id: x)', type: 'api_error' } });
+    expect(errorText(call('', tr))).toBe(tr);
+    // No body and a blank message: the status alone.
+    expect(errorText(call('', ''))).toBe('400');
   });
 
   it('retries rate limits, server errors and network failures only', () => {

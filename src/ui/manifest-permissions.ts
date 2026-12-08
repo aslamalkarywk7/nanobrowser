@@ -15,7 +15,12 @@ export const OPTIONAL_PERMISSIONS = [
 
 export type OptionalPermission = (typeof OPTIONAL_PERMISSIONS)[number];
 
-/** Always required. None of them adds a warning the old version did not have. */
+/**
+ * Always required. None of them adds a warning the old version did not have, except
+ * `declarativeNetRequest`: its ruleset (public/rulesets/tokenrouter.json) removes the
+ * Origin header from TokenRouter requests only, whose gateway 403s every browser-origin
+ * request. It is narrowly scoped to api.tokenrouter.com and changes nothing else.
+ */
 export const REQUIRED_PERMISSIONS = [
   'debugger',
   'tabs',
@@ -27,7 +32,17 @@ export const REQUIRED_PERMISSIONS = [
   'offscreen',
   'contextMenus',
   'scripting',
+  'declarativeNetRequest',
 ] as const satisfies readonly chrome.runtime.ManifestPermission[];
+
+/** Registers the TokenRouter Origin-stripping ruleset; other providers are untouched. */
+export const TOKENROUTER_RULESET: {
+  declarative_net_request: { rule_resources: Array<{ id: string; enabled: boolean; path: string }> };
+} = {
+  declarative_net_request: {
+    rule_resources: [{ id: 'tokenrouter', enabled: true, path: 'rulesets/tokenrouter.json' }],
+  },
+};
 
 export interface PermissionLists {
   permissions: chrome.runtime.ManifestPermission[];

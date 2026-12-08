@@ -31,6 +31,11 @@ export function errorText(error: unknown): string {
   const unwrapped = unwrapError(error);
   const message = unwrapped instanceof Error ? unwrapped.message : String(unwrapped);
   const body = getApiCallResponseBody(unwrapped);
+  const status = getApiCallStatusCode(unwrapped);
+  // A blank message means the SDK kept only the status line (or nothing at all) for a body it could not read as its
+  // own shape, as TokenRouter answers with an `error.message` of its own alongside `code` and `type`. The body, then
+  // the status, is the only news left.
+  if (!message.trim()) return body?.trim() || (status ? `${status}` : message);
   if (!body || message.includes(body) || onlyRepeats(body, message)) return message;
   return `${message} ${body}`;
 }
