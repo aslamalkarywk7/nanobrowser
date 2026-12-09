@@ -4,6 +4,7 @@ import type { MessageKey } from './i18n';
 
 export const WHATS_NEW: Record<string, MessageKey[]> = {
   '0.3': ['whatsNew.v03.layer', 'whatsNew.v03.agent', 'whatsNew.v03.shortcuts'],
+  '1.0': ['whatsNew.v10.providers', 'whatsNew.v10.tokenrouter', 'whatsNew.v10.tabs'],
 };
 
 /** A version as the card names it: `0.3.0` is `0.3`. */

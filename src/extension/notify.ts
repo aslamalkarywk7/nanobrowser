@@ -54,9 +54,13 @@ function onClicked(id: string): void {
   if (tabId === undefined) return;
   // A click is a user gesture: the panel may open here (it is not known whether Chrome accepts it).
   chrome.sidePanel.open({ tabId }).catch(() => undefined);
-  void chrome.tabs.update(tabId, { active: true }).then(tab => {
-    if (tab?.windowId !== undefined) void chrome.windows.update(tab.windowId, { focused: true });
-  });
+  // The tab may have closed after the notification was shown; that is expected, not an error to surface.
+  void chrome.tabs
+    .update(tabId, { active: true })
+    .then(tab => {
+      if (tab?.windowId !== undefined) void chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
+    })
+    .catch(() => undefined);
 }
 
 /** The click listener, once chrome.notifications exists: when the worker starts, or when the user allows it later. */

@@ -334,7 +334,7 @@ export async function listModels(
     case 'anthropic': {
       const body = await get(`${spec.baseUrl || 'https://api.anthropic.com/v1'}/models?limit=100`, {
         'x-api-key': spec.apiKey ?? '',
-        'anthropic-version': '2023-06-01',
+        'anthropic-version': '2023-06-01', // pinned deliberately: models/messages only; bump after checking versioning page
         'anthropic-dangerous-direct-browser-access': 'true',
       });
       entries = ((body.data as ListEntry[]) ?? []).map(m => [String(m.id), m]);

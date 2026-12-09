@@ -2,6 +2,20 @@
 import { LayerError } from '../protocol/errors';
 import type { EpochStore, HostTab, TabHost } from '../core/ports';
 
+/**
+ * Chrome rejects with "No tab with given id N." when the tab is already gone (closed by the user, the page, or a
+ * window closing). That is an expected race, not a programming error: callers that check first still lose it
+ * between the check and the call. Anything else is rethrown to its caller unchanged.
+ */
+export function isNoTabError(error: unknown): boolean {
+  return error instanceof Error && /No tab with given id/.test(error.message);
+}
+
+/** The LayerError a gone tab becomes for the agent: it names the tab and says to re-check the session's tabs. */
+export function tabGoneError(tabId: number): LayerError {
+  return new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is gone (it was closed). Use tabs list to see the session's tabs.`);
+}
+
 function toHostTab(tab: chrome.tabs.Tab): HostTab {
   return {
     tabId: tab.id ?? -1,
@@ -55,18 +69,29 @@ export const chromeTabHost: TabHost = {
         timeoutMs,
       );
       chrome.tabs.onUpdated.addListener(listener);
-      chrome.tabs.update(tabId, { url }).catch(done);
+      chrome.tabs.update(tabId, { url }).catch(error => done(isNoTabError(error) ? tabGoneError(tabId) : error));
     });
   },
   async activate(tabId) {
     // The window is never focused: the user may be working in another one.
-    await chrome.tabs.update(tabId, { active: true });
+    try {
+      await chrome.tabs.update(tabId, { active: true });
+    } catch (error) {
+      // The tab may have been closed between the session check and this call.
+      if (isNoTabError(error)) throw tabGoneError(tabId);
+      throw error;
+    }
   },
   async setDiscardable(tabId, discardable) {
     await chrome.tabs.update(tabId, { autoDiscardable: discardable }).catch(() => undefined);
   },
   async close(tabId) {
-    await chrome.tabs.remove(tabId);
+    try {
+      await chrome.tabs.remove(tabId);
+    } catch (error) {
+      // Already gone is the goal state of close, not a failure.
+      if (!isNoTabError(error)) throw error;
+    }
   },
   onRemoved(handler) {
     const listener = (tabId: number) => handler(tabId);

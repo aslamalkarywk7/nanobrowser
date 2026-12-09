@@ -97,7 +97,7 @@ export class McpClient {
         params: {
           protocolVersion: MCP_PROTOCOL,
           capabilities: {},
-          clientInfo: { name: 'nanobrowser', version: '0.3.0' },
+          clientInfo: { name: 'nanobrowser', version: '1.0.5' },
         },
       },
       signal,

@@ -6,7 +6,8 @@ const TEST_PANEL_PATH = 'testpanel.html';
 
 /** Enables the panel on a tab with a path, and opens it. Must be called synchronously in a user gesture. */
 export function openPanel(tabId: number, path: string = PANEL_PATH): void {
-  void chrome.sidePanel.setOptions({ tabId, path, enabled: true });
+  // The tab may close between the click and this call; a gone tab needs no panel and no error.
+  void chrome.sidePanel.setOptions({ tabId, path, enabled: true }).catch(() => undefined);
   chrome.sidePanel.open({ tabId }).catch(error => console.warn('[panel] open failed', error));
 }
 
